@@ -960,8 +960,18 @@ const Picker = (() => {
     hide();
   }
 
+  // On a phone the keyboard and the collapsing URL bar resize and scroll the page on their own (a tap on the
+  // search box is enough), and closing on those closed every menu as it opened. There only a width change (a
+  // rotation) closes it, and page scrolls never do: the box is fixed, and a tap outside still closes it.
+  let openWidth = 0;
+  const touch = () => window.matchMedia("(pointer: coarse)").matches;
+
   function onScroll(event) {
-    if (box && !box.contains(event.target)) hide();
+    if (box && !box.contains(event.target) && !touch()) hide();
+  }
+
+  function onResize() {
+    if (window.innerWidth !== openWidth) hide();
   }
 
   function hide() {
@@ -969,7 +979,7 @@ const Picker = (() => {
     box.remove();
     box = null;
     document.removeEventListener("mousedown", outside, true);
-    window.removeEventListener("resize", hide);
+    window.removeEventListener("resize", onResize);
     window.removeEventListener("scroll", onScroll, true);
     if (anchorEl) anchorEl.setAttribute("aria-expanded", "false");
     anchorEl = null;
@@ -1139,9 +1149,12 @@ const Picker = (() => {
     else box.style.top = r.bottom + 6 + "px";
 
     render();
-    search.focus({ preventScroll: true });
+    // Typing is the quick way in with a mouse; on a phone focusing raises the keyboard over the grid, so the
+    // search waits for a tap there.
+    if (!touch()) search.focus({ preventScroll: true });
+    openWidth = window.innerWidth;
     document.addEventListener("mousedown", outside, true);
-    window.addEventListener("resize", hide);
+    window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, true);
   }
 
