@@ -2679,6 +2679,26 @@ tbody tr:hover td {
   #plotArea {
     height: 340px;
   }
+  /* The tables show their first rows (clampRows; owner, 2026-12-01); "Show all" lengthens the page rather than
+     a scroll box inside it. */
+  table:not(.show-all) tbody tr.beyond {
+    display: none;
+  }
+  .results-wrap {
+    max-height: none;
+  }
+  .hit-row {
+    flex: none;
+  }
+  .more-rows:not([hidden]) {
+    display: block;
+    margin: 6px auto 0;
+    padding: 4px 10px;
+  }
+}
+
+.more-rows {
+  display: none;
 }
 
 /* Touch screens have no hover. A control that a hover reveals made iOS Safari treat the first tap on a table row

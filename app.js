@@ -2098,7 +2098,37 @@ function renderHits(payload) {
       renderHitMath(payload);
     });
   }
+  clampRows(table, "hits");
   renderHitMath(payload);
+}
+
+// Phones (owner, 2026-12-01: the tables were far too long there): a table shows its first rows and a "Show all"
+// button under it. Rows past the limit get .beyond, which CSS hides only below 900 px, so desktop is unchanged.
+// The choice holds across re-renders until toggled back.
+const ROWS_ON_PHONE = { results: 8, hits: 6 };
+const showAllRows = new Set();
+
+function clampRows(table, key) {
+  const limit = ROWS_ON_PHONE[key];
+  const rows = table.tBodies[0] ? [...table.tBodies[0].rows] : [];
+  rows.forEach((tr, i) => tr.classList.toggle("beyond", i >= limit));
+  const open = showAllRows.has(key);
+  table.classList.toggle("show-all", open);
+  const wrap = table.closest(".table-wrap");
+  let btn = wrap.nextElementSibling;
+  if (!btn || !btn.classList.contains("more-rows")) {
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "link-btn more-rows";
+    wrap.after(btn);
+  }
+  btn.hidden = rows.length <= limit;
+  btn.textContent = open ? "Show fewer" : `Show all ${rows.length}`;
+  btn.onclick = () => {
+    if (open) showAllRows.delete(key);
+    else showAllRows.add(key);
+    clampRows(table, key);
+  };
 }
 
 function hitLabel(row, payload) {
@@ -2507,6 +2537,7 @@ function renderResults() {
       }
     }
   }
+  clampRows(table, "results");
 
   renderPlot();
   updateViz();
