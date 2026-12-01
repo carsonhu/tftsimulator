@@ -1,0 +1,2682 @@
+/* style.css — dark theme (#0e1117 ground, #fafafa text, #ff4b4b accent).
+   Layout: a bar across the top (champion, enemy, build), then three columns
+   that fill the window and scroll on their own: setup, the table, and a
+   pane with the fight viewer over the damage chart. Narrower windows stack the pane
+   under the table; phones turn the setup column into a drawer. */
+
+* {
+  box-sizing: border-box;
+}
+
+/* Several containers below set display:flex/grid, which would beat the UA
+   stylesheet's [hidden] { display:none } on specificity and quietly un-hide
+   them. */
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #0e1117;
+  color: #fafafa;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+}
+
+/* ---------------- boot overlay ---------------- */
+
+#boot-status {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  padding: 24px;
+  background: #0e1117;
+  z-index: 10;
+}
+
+#boot-status .spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #31333f;
+  border-top-color: #ff4b4b;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+#boot-status .detail {
+  color: #a3a8b8;
+  font-size: 0.9em;
+  max-width: 32em;
+}
+
+#boot-status .error {
+  color: #ff4b4b;
+  white-space: pre-wrap;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8em;
+  text-align: left;
+  max-width: 48em;
+  max-height: 40vh;
+  overflow: auto;
+  background: #1a1c23;
+  border-radius: 6px;
+  padding: 12px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------------- shared controls ---------------- */
+
+select,
+input[type="number"],
+input[type="search"] {
+  padding: 4px 6px;
+  background: #0e1117;
+  color: #fafafa;
+  border: 1px solid #31333f;
+  border-radius: 6px;
+  font: inherit;
+}
+
+select:focus,
+input:focus {
+  outline: 1px solid #ff4b4b;
+}
+
+select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+input[type="range"] {
+  accent-color: #ff4b4b;
+}
+
+input[type="checkbox"] {
+  accent-color: #ff4b4b;
+}
+
+/* Spinners crowd the small number boxes and shift their text. */
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.slider-value {
+  color: #ff4b4b;
+  font-weight: 600;
+  min-width: 1.2em;
+}
+
+button {
+  padding: 6px 14px;
+  background: #0e1117;
+  color: #fafafa;
+  border: 1px solid #31333f;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: #ff4b4b;
+  color: #ff4b4b;
+}
+
+button:focus-visible {
+  outline: 2px solid #ff4b4b;
+  outline-offset: 1px;
+}
+
+/* A text action inside a panel head (Clear, + Add, Empty slot). */
+.link-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #7fb2ff;
+  font-size: 0.82em;
+}
+
+.link-btn:hover {
+  color: #ff4b4b;
+}
+
+/* "+ Add" (Buffs, Team Traits): the panels' main action, a filled pill in the page's accent */
+.add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 11px 3px 9px;
+  border: 1px solid #3a3f4f;
+  border-radius: 6px;
+  background: #22252f;
+  color: #e6e8ee;
+  font-size: 0.82em;
+  font-weight: 600;
+}
+
+.add-btn .plus {
+  color: #ff6b6b;
+  font-size: 1.15em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.add-btn:hover {
+  border-color: #ff4b4b;
+  background: #2a2230;
+  color: #fff;
+}
+
+.add-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.col-label {
+  font-size: 0.8em;
+  color: #9aa0b0;
+}
+
+.hint {
+  font-size: 0.75em;
+  color: #7a7f8f;
+}
+
+/* Slim scrollbars, so the columns don't lose width to them. */
+#sidebar,
+.results-wrap,
+.pane-body,
+.picker-body,
+.viz-log {
+  scrollbar-width: thin;
+  scrollbar-color: #4a4d5a transparent;
+}
+
+/* ---------------- layout ---------------- */
+
+#layout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+#workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+#sidebar {
+  flex: 0 0 340px;
+  width: 340px;
+  overflow-y: auto;
+  /* the scrollbar's room is kept even while it isn't needed, so a tall column (many team traits) doesn't narrow
+     everything in it the moment it appears (owner, 2026-11-19) */
+  scrollbar-gutter: stable;
+  padding: 10px;
+  background: #14161d;
+  border-right: 1px solid #262833;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#content {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  gap: 14px;
+  padding: 10px 14px 12px;
+}
+
+/* Hidden on desktop; the drawer machinery only exists on narrow screens. */
+#sidebarToggle,
+#sidebarBackdrop {
+  display: none;
+}
+
+/* ---------------- top bar ---------------- */
+
+#topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  padding: 8px 16px;
+  background: #1a1c23;
+  border-bottom: 1px solid #2a2d38;
+}
+
+.champ-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.champ-pick {
+  --cost: #6c7286;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 12px 3px 3px;
+  border-radius: 8px;
+  background: #0e1117;
+}
+
+.champ-pick:hover {
+  color: #fafafa;
+  border-color: var(--cost);
+}
+
+.champ-portrait {
+  width: 42px;
+  height: 42px;
+  border: 2px solid var(--cost);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #262730;
+  flex: none;
+}
+
+.champ-portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.champ-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.2;
+}
+
+#headerChamp {
+  font-weight: 700;
+  font-size: 1.15em;
+}
+
+.caret {
+  color: #7a7f8f;
+  font-size: 0.8em;
+}
+
+/* Star level: one segmented control, the chosen level lit in gold. */
+.stars {
+  display: inline-flex;
+  border: 1px solid #31333f;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.star-btn {
+  padding: 4px 8px;
+  border: none;
+  border-radius: 0;
+  background: #0e1117;
+  color: #5d6273;
+  font-size: 0.78em;
+  letter-spacing: -1px;
+}
+
+.star-btn + .star-btn {
+  border-left: 1px solid #31333f;
+}
+
+.star-btn:hover {
+  color: #e8c26a;
+}
+
+.star-btn.active {
+  background: #2c2617;
+  color: #f0c75e;
+}
+
+/* A two-way switch (Show: DPS | Ratio vs NoItem), styled like the stars. */
+.seg-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85em;
+}
+
+#champModes {
+  font-size: 0.8em;
+}
+
+.seg-label {
+  color: #8a90a2;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid #31333f;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.seg button {
+  padding: 3px 10px;
+  border: none;
+  border-radius: 0;
+  background: #0e1117;
+  color: #8a90a2;
+  font-size: 1em;
+}
+
+.seg button + button {
+  border-left: 1px solid #31333f;
+}
+
+.seg button:hover {
+  color: #fafafa;
+}
+
+.seg button.active {
+  background: #3a1d22;
+  color: #ff8a8a;
+  font-weight: 600;
+}
+
+/* The enemy, edited in place: "vs 1800 HP 100 Armor 100 MR". */
+.enemy {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.enemy .vs {
+  color: #7a7f8f;
+}
+
+.enemy-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: #c7cad6;
+  font-size: 0.85em;
+}
+
+#topbar input.inline-num {
+  font: inherit;
+  font-size: 1.35em;
+  font-weight: 700;
+  color: #ff4b4b;
+  background: transparent;
+  border: none;
+  border-bottom: 1px dashed #4a4d5a;
+  border-radius: 0;
+  padding: 0 2px;
+  text-align: right;
+  width: 5ch;
+}
+
+#topbar input.inline-num:hover {
+  border-bottom-color: #ff4b4b;
+}
+
+#topbar input.inline-num:focus {
+  outline: none;
+  border-bottom: 1px solid #ff4b4b;
+  background: #0e1117;
+}
+
+.top-fields {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.top-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8em;
+  color: #9aa0b0;
+  white-space: nowrap;
+}
+
+.top-field select {
+  font-size: 1.05em;
+  max-width: 230px;
+}
+
+.top-field input[type="range"] {
+  width: 80px;
+}
+
+/* Takedowns, when the setup's damage depends on them (Viego, Cappa Juice): marked like Targets (owner, 2026-11-19). */
+.top-field.hot {
+  padding: 3px 4px 3px 10px;
+  border: 1px solid #ff4b4b;
+  border-radius: 8px;
+  background: rgba(255, 75, 75, 0.08);
+  color: #ffb3b3;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.78em;
+}
+
+.top-field.hot input {
+  font-size: 1.15em;
+  font-weight: 700;
+  letter-spacing: normal;
+}
+
+.small-num {
+  width: 4.5em;
+  text-align: right;
+}
+
+/* Targets: the input that moves an area champion's numbers most, beside the enemy and highlighted (owner,
+   2026-11-19): a framed row of buttons, the chosen one filled. */
+.targets {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px 3px 10px;
+  border: 1px solid #ff4b4b;
+  border-radius: 8px;
+  background: rgba(255, 75, 75, 0.08);
+}
+
+.targets[hidden] {
+  display: none;
+}
+
+.targets-label {
+  color: #ffb3b3;
+  font-size: 0.78em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.targets-seg {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.targets-seg button {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: #c7cad6;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.targets-seg button:hover {
+  border-color: #ff4b4b;
+  color: #fff;
+}
+
+.targets-seg button[aria-checked="true"] {
+  background: #ff4b4b;
+  color: #fff;
+}
+
+/* The game build: rarely changed, so small, muted and at the far end (owner, 2026-11-19). */
+.build-field {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72em;
+  color: #6f7484;
+  white-space: nowrap;
+}
+
+.build-field select {
+  max-width: 215px;
+  padding: 2px 4px;
+  font-size: 1em;
+  color: #9aa0b0;
+  background: #14161d;
+  border-color: #2a2d38;
+}
+
+.info-dot {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0.8em;
+  font-weight: 700;
+  font-style: italic;
+  color: #9aa0b0;
+  cursor: help;
+}
+
+/* ---------------- setup column ---------------- */
+
+.panel {
+  background: #1a1c23;
+  border: 1px solid #262833;
+  border-radius: 8px;
+  padding: 8px 10px 10px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 0.78em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #c7cad6;
+}
+
+/* Item slots: three tiles side by side. */
+.item-slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.item-slot {
+  position: relative;
+  min-width: 0;
+}
+
+.slot-tile {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px 5px;
+  border-radius: 8px;
+  color: #c7cad6;
+}
+
+.slot-tile:hover {
+  color: #fafafa;
+}
+
+.slot-art {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #262730;
+}
+
+.slot-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.slot-art.no-icon {
+  font-weight: 700;
+  color: #9aa0b0;
+}
+
+.slot-plus {
+  background: none;
+  border: 1px dashed #4a4d5a;
+  color: #6c7286;
+  font-size: 1.4em;
+}
+
+.slot-name {
+  max-width: 100%;
+  font-size: 0.74em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slot-tile.empty .slot-name {
+  color: #6c7286;
+}
+
+.slot-clear {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 13px;
+  line-height: 1;
+  background: #262730;
+  color: #c7cad6;
+  opacity: 0;
+}
+
+.item-slot:hover .slot-clear,
+.slot-clear:focus-visible {
+  opacity: 1;
+}
+
+/* Buff rows: tile, level, remove; a parameter or tick boxes underneath. */
+/* Fixed columns for the level and the x, so every row's controls line up whatever the names. */
+.buff-row {
+  display: grid;
+  /* the × column only as wide as its glyph, so the level box sits near the edge (owner, 2026-11-19) */
+  grid-template-columns: minmax(0, 1fr) 58px 14px;
+  align-items: center;
+  gap: 2px 4px;
+  padding: 2px 0;
+  border-bottom: 1px solid #22242e;
+}
+
+.buff-row:last-child {
+  border-bottom: none;
+}
+
+.buff-tile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 6px 2px 2px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+  color: #fafafa;
+}
+
+.buff-tile:hover {
+  border-color: #31333f;
+  color: #fafafa;
+}
+
+.buff-art {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 4px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #262730;
+  font-size: 0.7em;
+}
+
+.buff-art img {
+  width: 100%;
+  height: 100%;
+}
+
+.buff-art.is-badge {
+  background: none;
+  overflow: visible;
+}
+
+.buff-art .trait-badge {
+  margin: 0;
+}
+
+.buff-name {
+  min-width: 0;
+  font-size: 0.9em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.buff-level {
+  width: 100%;
+  height: 26px;
+  padding: 0 4px 0 8px;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+}
+
+.row-remove {
+  width: 14px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #6c7286;
+  font-size: 1.1em;
+  line-height: 1;
+}
+
+.buff-param {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 37px;
+}
+
+.buff-param input[type="number"] {
+  width: 5em;
+  padding: 2px 6px;
+}
+
+.buff-param select {
+  padding: 2px 4px;
+}
+
+/* A tick-box parameter (Heartsteel's fielded members). */
+.param-flags {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding-left: 37px;
+  font-size: 0.85em;
+}
+
+.param-flags[hidden] {
+  display: none;
+}
+
+/* the members on one line, or 2 x 2 when they don't fit (fitFlags); never 3 + 1 */
+.flag-members {
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
+  gap: 2px 10px;
+  width: 100%;
+}
+
+.flag-members.two-col {
+  grid-template-columns: repeat(2, max-content);
+}
+
+.param-flags label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.param-flags input[type="checkbox"] {
+  margin: 0;
+}
+
+/* Heartsteel's Bias (a box past the members): this unit's own choice, so a pill that lights up when on (owner,
+   2026-11-20) */
+.param-flags .flag-line {
+  align-self: stretch;
+  display: flex;
+  /* its checkbox under the last member's (fitFlagMembers sets the padding; owner, 2026-11-20) */
+  margin-top: 4px;
+}
+
+.param-flags label.flag-extra {
+  padding: 2px 10px 2px 7px;
+  border: 1px solid #5c3a4c;
+  border-radius: 999px;
+  background: #1c1620;
+  color: #e6b8cf;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.param-flags label.flag-extra:has(input:checked) {
+  border-color: #ff5c9d;
+  background: rgba(255, 92, 157, 0.2);
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(255, 92, 157, 0.25), 0 0 10px rgba(255, 92, 157, 0.25);
+}
+
+.param-flags label.flag-extra input[type="checkbox"] {
+  accent-color: #ff5c9d;
+}
+
+/* the champion's own Heartsteel box: always ticked, not a choice */
+.param-flags label:has(input:disabled) {
+  color: #7a7f8f;
+  cursor: help;
+}
+
+.empty-note {
+  margin: 2px 0;
+  color: #7a7f8f;
+  font-size: 0.85em;
+}
+
+/* Stats: two cells to a row; name, value, bonus box. */
+.stats-panel {
+  display: grid;
+  /* minmax(0, ...): the columns share the panel's width and shrink with it, rather than holding their content's
+     width and spilling past the edge */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 12px;
+  font-size: 0.84em;
+}
+
+.stat-cell {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 25px;
+  cursor: help;
+}
+
+.stat-cell.no-bonus {
+  grid-template-columns: auto 1fr;
+}
+
+.stat-label {
+  color: #9aa0b0;
+  white-space: nowrap;
+}
+
+.stat-val {
+  color: #4da3ff;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stats-panel input[type="number"] {
+  width: 4.2em;
+  padding: 1px 4px;
+  font-size: 0.95em;
+  text-align: right;
+  border-radius: 4px;
+}
+
+.stats-panel input[type="number"]:hover {
+  border-color: #4a4d5a;
+}
+
+/* A box the champion asks the user to fill in (Neeko's AP from kills): marked like Targets and Takedowns. */
+.stat-cell.ask {
+  margin: 0 -4px;
+  padding: 0 3px;
+  border: 1px solid #ff4b4b;
+  border-radius: 6px;
+  background: rgba(255, 75, 75, 0.08);
+}
+
+.stat-cell.ask .stat-label {
+  color: #ffb3b3;
+  font-weight: 700;
+}
+
+.stat-cell.ask input[type="number"] {
+  border-color: #ff4b4b;
+}
+
+.notes {
+  margin: 8px 0 0;
+  color: #a3a8b8;
+  font-size: 0.8em;
+  line-height: 1.4;
+}
+
+/* Team traits: one trait to a line. */
+.team-traits {
+  display: block;
+}
+
+/* a team trait's name isn't a button (the trait is chosen with + Add) */
+.team-tile {
+  cursor: default;
+}
+
+.team-tile:hover {
+  border-color: transparent;
+}
+
+.caption {
+  margin: auto 2px 0;
+  color: #5d6273;
+  font-size: 0.72em;
+}
+
+/* ---------------- results column ---------------- */
+
+/* The table takes a fixed share of the width (more than its text needs at
+   small sizes), the viewer and chart the rest. */
+.results-col {
+  flex: 0 1 44%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.results-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.pill {
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 0.85em;
+}
+
+.pill.active {
+  background: #ff4b4b;
+  border-color: #ff4b4b;
+  color: #fff;
+}
+
+.pill.active:hover {
+  color: #fff;
+}
+
+.option-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 0.82em;
+  color: #c7cad6;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+/* Legend for the table's sequential fill. */
+.scale-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9em;
+  color: #7a7f8f;
+}
+
+.scale-legend .ramp {
+  width: 70px;
+  height: 9px;
+  border-radius: 2px;
+  border: 1px solid #31333f;
+  /* The same surface->step-500 ramp the cells paint with. */
+  background: linear-gradient(90deg, rgba(37, 106, 191, 0) 0%, rgba(37, 106, 191, 1) 100%);
+}
+
+/* The Hit panel: the bottom third of the column (owner, 2026-11-19); the DPS table above it shrinks to fit and
+   scrolls. */
+.table-hint {
+  flex: none;
+}
+
+/* The Hit panel and, in the width it leaves, the math of the row under the pointer (owner, 2026-11-20). */
+.hit-row {
+  flex: 0 0 36%; /* the DPS table a little shorter (owner, 2026-11-20) */
+  min-height: 150px;
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* Its own box (owner, 2026-11-19): set apart from the DPS table, as wide as its rows need, with larger rows. */
+.hit-panel {
+  flex: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  /* as wide as the table (its rows don't wrap), not the controls: the bar wraps onto a second line instead of
+     leaving blank space beside the table (owner, 2026-11-19) */
+  width: min-content;
+  max-width: 100%;
+  padding: 10px 12px 12px;
+  border: 1px solid #3a3d4a;
+  border-radius: 10px;
+  background: #161a23;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.hit-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-bottom: 6px;
+  font-size: 0.85em;
+}
+
+.hit-title {
+  margin: 0;
+  color: #fafafa;
+  font-size: 0.92em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.hit-per {
+  margin-left: 6px;
+  color: #8a90a2;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.hit-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #9aa0b0;
+}
+
+.hit-time[hidden],
+#hitMode[hidden] {
+  display: none;
+}
+
+.hit-time input[type="range"] {
+  width: 120px;
+  margin: 0;
+}
+
+/* a tick under the track at each stop (step 5 s: 0-30, 7 ticks); inset by half the thumb so they line up with it */
+.notched {
+  position: relative;
+  display: inline-flex;
+  padding-bottom: 7px;
+}
+
+.notches {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, #8a90a2 0 1px, transparent 1px calc((100% - 1px) / 6));
+}
+
+#hitSecondsValue {
+  min-width: 2.6em;
+  color: #fafafa;
+  font-variant-numeric: tabular-nums;
+}
+
+.hit-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #0e1117;
+}
+
+#hitTable {
+  font-size: 1.1em;
+}
+
+#hitTable td {
+  padding: 5px 12px;
+}
+
+#hitTable th {
+  padding: 4px 12px;
+}
+
+#hitTable td:first-child {
+  padding-right: 20px;
+}
+
+#hitTable td:first-child,
+#hitTable thead :first-child {
+  text-align: left;
+}
+
+#hitTable .row-icon {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+  margin-right: 9px;
+  border-radius: 4px;
+}
+
+/* Spear of Shojin / Blue Buff: one icon split along its diagonal. */
+#hitTable .split-icon {
+  position: relative;
+  overflow: hidden;
+}
+
+#hitTable .split-icon img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#hitTable .split-icon img:first-child {
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+#hitTable .split-icon img:last-child {
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+#hitTable tr.base td {
+  color: #9aa0b0;
+}
+
+#hitTable tbody tr.explained td {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* The math beside the Hit table: one hit's damage as a chain of factors, Base against the item (owner,
+   2026-11-20). Hidden when the row leaves it too little width (.hit-row.cramped, fitHitMath). */
+.hit-math {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: auto;
+  padding: 10px 12px 12px; /* the Hit panel's, so the title bars line up */
+  border: 1px solid #2a2d38;
+  border-radius: 10px;
+  background: #12151d;
+  color: #c9cdd8;
+  font-size: 0.85em;
+}
+
+/* the Hit panel's bar (.hit-bar) has the same font size and bottom margin; renderHitMath matches its height */
+.hit-math-bar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.hit-row.cramped .hit-math {
+  display: none;
+}
+
+.hit-math h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  color: #fafafa;
+  font-size: 1.05em;
+  white-space: nowrap;
+}
+
+.hit-math h3 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hit-math h3 .row-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+}
+
+.hit-math table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.hit-math th,
+.hit-math td {
+  padding: 2px 5px;
+  text-align: right;
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.hit-math th {
+  color: #6f7586;
+  font-weight: 500;
+  font-size: 0.85em;
+}
+
+.hit-math td:first-child,
+.hit-math th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.hit-math .op {
+  display: inline-block;
+  width: 1.1em;
+  color: #8a90a2;
+}
+
+/* what the factor comes from, under its name: "AP 100% → 115%" */
+.hit-math .why {
+  padding-left: 1.1em;
+  color: #6f7586;
+  font-size: 0.85em;
+  white-space: normal;
+}
+
+.hit-math tr.total td {
+  border-top: 1px solid #3a3d4a;
+  padding-top: 4px;
+  color: #fafafa;
+  font-weight: 600;
+}
+
+.hit-math .up {
+  color: #7ee2a8;
+}
+
+.hit-math .down {
+  color: #ff8a8a;
+}
+
+.hit-math .same {
+  color: #6f7586;
+}
+
+.run-status {
+  color: #ffd166;
+  margin: 0 0 6px;
+  font-size: 0.85em;
+}
+
+.table-hint {
+  margin: 6px 2px 0;
+  color: #5d6273;
+  font-size: 0.75em;
+}
+
+/* ---------------- tables ---------------- */
+
+.table-wrap {
+  overflow: auto;
+  border: 1px solid #31333f;
+  border-radius: 8px;
+}
+
+/* The table fills the column's height and scrolls inside it; the border hugs
+   the table's width rather than framing empty space. */
+.results-wrap {
+  flex: 0 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+
+table {
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+#resultsTable {
+  width: 100%;
+  font-size: 1.06em;
+}
+
+/* trait badges in the table: as small as the item art */
+#resultsTable .trait-badge {
+  width: 25px;
+  height: 28px;
+  margin-right: 10px;
+}
+
+#resultsTable .trait-glyph {
+  width: 16px;
+  height: 16px;
+}
+
+thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #262730;
+}
+
+td,
+th {
+  padding: 2px 12px;
+  border-bottom: 1px solid #22242e;
+  text-align: right;
+}
+
+thead th {
+  font-weight: 600;
+  font-size: 0.9em;
+  color: #c7cad6;
+  white-space: nowrap;
+}
+
+#resultsTable td:first-child,
+#resultsTable thead :first-child {
+  text-align: left;
+}
+
+/* Item and augment art beside the name. Inline rather than a flex cell so the
+   table's own column sizing still applies. */
+#resultsTable .row-icon {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+  margin-right: 10px;
+  border-radius: 4px;
+}
+
+/* A row's own number, typed in its name ("Hold the Line ([7] units)"):
+   rowNameWithInput. Sized to its digits, as the enemy boxes are. */
+#resultsTable .row-input {
+  height: 24px;
+  margin: 0 2px;
+  padding: 0 3px;
+  border: 1px solid #4a4d5a;
+  border-radius: 4px;
+  background: #0e1117;
+  color: #fff;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  vertical-align: middle;
+  -moz-appearance: textfield;
+}
+
+#resultsTable .row-input::-webkit-inner-spin-button,
+#resultsTable .row-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* An Emblem row's trait level: a dropdown of the trait's levels. */
+#resultsTable .row-select {
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+#resultsTable .row-input:hover,
+#resultsTable .row-input:focus {
+  border-color: #ff4b4b;
+  outline: none;
+}
+
+/* "+": add the row's item, augment or trait (at the row's level) to the
+   setup. Shown on the row under the pointer or with focus. It straddles the
+   border between the name and the first DPS column, in the name cell's
+   right padding and the empty left of the right-aligned numbers, so it takes
+   no width: floated after the name, it dropped to a second line beside a
+   long one (doubling the row), and reserved room overflowed the table. */
+#resultsTable tbody td:first-child {
+  position: relative;
+}
+
+.row-add {
+  position: absolute;
+  z-index: 1;
+  right: -11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #4a4d5a;
+  border-radius: 5px;
+  background: #1d212c;
+  color: #c7cad6;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 16px;
+  visibility: hidden;
+}
+
+#resultsTable tbody tr:hover .row-add,
+#resultsTable tbody tr:focus-within .row-add,
+.row-add:focus-visible {
+  visibility: visible;
+}
+
+.row-add:hover:not(:disabled) {
+  border-color: #ff4b4b;
+  color: #fff;
+  background: #3a1d22;
+}
+
+.row-add:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Artifacts and radiants wear the client's own item frame
+   (/UI_Shared/Textures/T_Item_Frame_*, icons/frames) over their icon, as in
+   game: a square with a transparent middle and an ornament in one corner. */
+.item-framed {
+  position: relative;
+  border-radius: 0 !important;
+  border-color: transparent !important;
+  overflow: visible !important;
+}
+
+.item-framed img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.item-framed::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+.item-framed[data-frame="Artifact"]::after {
+  background-image: url("icons/frames/Artifact.png");
+}
+
+.item-framed[data-frame="Radiant"]::after {
+  background-image: url("icons/frames/Radiant.png");
+}
+
+/* A trait is a hexagon coloured by its tier with a white glyph inside, the
+   way the game draws it. The glyph is painted by a mask, so a tier change is a
+   colour change rather than another file. */
+.trait-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 24px;
+  flex: none;
+  vertical-align: middle;
+  margin-right: 8px;
+  background: #4a5061; /* no tier: still a badge, just an unranked one */
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+}
+
+.trait-glyph {
+  width: 15px;
+  height: 15px;
+  background: #14161c;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+/* Bronze is dark enough that a dark glyph disappears into it. */
+.trait-badge[data-tier="bronze"] .trait-glyph,
+.trait-badge:not([data-tier]) .trait-glyph {
+  background: #f4f1ee;
+}
+
+th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+th.sortable:hover {
+  color: #fafafa;
+  background: #31333f;
+}
+
+th.sorted {
+  color: #ff4b4b;
+}
+
+.sort-arrow {
+  font-size: 0.85em;
+}
+
+tbody tr:hover {
+  background: #1a1c23;
+}
+
+/* A shaded cell paints over the row's hover background, so the hover cue is
+   drawn on the cells themselves as rules above and below. */
+tbody tr:hover td {
+  box-shadow:
+    inset 0 1px 0 #6b7183,
+    inset 0 -1px 0 #6b7183;
+}
+
+#resultsTable tbody tr {
+  cursor: pointer;
+}
+
+#resultsTable tbody tr:focus-visible {
+  outline: 2px solid #ff4b4b;
+  outline-offset: -2px;
+}
+
+/* A plotted row wears its series colour as a bar beside the name, never as
+   the text colour. --series is set per row from the value the line uses. */
+#resultsTable tbody tr.plotted td:first-child {
+  box-shadow: inset 4px 0 0 var(--series);
+  font-weight: 600;
+}
+
+#resultsTable tbody tr.plotted:hover td:first-child {
+  box-shadow:
+    inset 4px 0 0 var(--series),
+    inset 0 1px 0 #6b7183,
+    inset 0 -1px 0 #6b7183;
+}
+
+/* the row the viewer is showing */
+#resultsTable tr.viewing td:first-child {
+  box-shadow: inset 0 0 0 1px #e8c26a;
+}
+
+#resultsTable tr.viewing.plotted td:first-child {
+  box-shadow:
+    inset 4px 0 0 var(--series),
+    inset 0 0 0 1px #e8c26a;
+}
+
+/* ---------------- the pane: fight viewer / damage chart ---------------- */
+
+.pane {
+  flex: 1 1 520px;
+  min-width: 440px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #31333f;
+  border-radius: 8px;
+  background: #11141b;
+  overflow: hidden;
+}
+
+/* Both halves are always on screen: the chart on top beside the table, taking the
+   height the viewer under it leaves (owner, 2026-11-20). */
+.pane-title {
+  margin: 0;
+  color: #fafafa;
+  font-size: 0.78em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The chart heading's picture of the setup: portrait with stars, items,
+   traits, bonuses, each group set apart by a hairline. */
+.plot-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-left: 6px;
+}
+
+.plot-summary:empty {
+  display: none;
+}
+
+.ps-champ {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 6px; /* room for the stars hanging off the bottom */
+}
+
+.ps-portrait {
+  display: block;
+  width: 38px;
+  height: 38px;
+  border: 2px solid var(--cost);
+  border-radius: 7px;
+  object-fit: cover;
+  background: #262730;
+}
+
+.ps-portrait.no-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #c7cad6;
+  font-weight: 700;
+}
+
+.ps-stars {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-50%);
+  padding: 0 4px;
+  border-radius: 6px;
+  background: #11141b;
+  color: #f2c94c;
+  font-size: 11px;
+  line-height: 13px;
+  letter-spacing: -1px;
+  white-space: nowrap;
+}
+
+.ps-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding-left: 10px;
+  border-left: 1px solid #31333f;
+}
+
+.ps-item {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+}
+
+.ps-buff {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ps-buff .trait-badge {
+  margin: 0;
+}
+
+.ps-level {
+  color: #fafafa;
+  font-size: 0.8em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ps-chip {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #262730;
+  color: #c7cad6;
+  font-size: 0.78em;
+  white-space: nowrap;
+}
+
+.ps-bonus {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #8fd18f;
+  font-weight: 600;
+}
+
+.ps-bonus img {
+  width: 15px;
+  height: 15px;
+}
+
+.plot-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pane-body {
+  min-height: 0;
+  padding: 8px 10px 10px;
+}
+
+#viz {
+  flex: none;
+  border-top: 1px solid #262a36;
+}
+
+#plotArea {
+  flex: 1 1 auto;
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+}
+
+#plotHint {
+  color: #8a90a2;
+  font-size: 0.82em;
+}
+
+.chart-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+#chart {
+  height: 100%;
+}
+
+/* The chart's own legend (Plotly's can't hold images): colour, art, name. */
+.chart-legend {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  background: rgba(20, 20, 20, 0.85);
+}
+
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 8px 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: #fafafa;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.legend-row:hover {
+  background: #232733;
+}
+
+/* the row the viewer is showing */
+.legend-row.viewing {
+  border-color: #e8c26a;
+}
+
+.legend-row i {
+  flex: none;
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.legend-art {
+  display: block;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 3px;
+}
+
+.legend-row .trait-badge {
+  width: 20px;
+  height: 22px;
+  margin: 0;
+}
+
+/* The fight viewer's playhead on the chart. It ignores the pointer, so
+   Plotly's own hover still works underneath it. */
+.play-line {
+  position: absolute;
+  width: 0;
+  border-left: 1px dashed #e8c26a;
+  pointer-events: none;
+}
+
+.play-label {
+  position: absolute;
+  padding: 5px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  background: rgba(20, 20, 20, 0.85);
+  color: #fafafa;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.play-time {
+  margin-bottom: 3px;
+  color: #e8c26a;
+  font-weight: 600;
+}
+
+.play-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.5;
+}
+
+.play-row i {
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.play-row b {
+  margin-left: auto;
+  padding-left: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- fight viewer (viz.js) ---------------- */
+
+.viz {
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+
+.viz:focus-visible {
+  box-shadow: inset 0 0 0 1px #ff4b4b;
+}
+
+.viz-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+}
+
+/* Read by screen readers (and the browser checks), not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* "+ [art] [row ▾]": the row whose fight is on view, one of the plotted ones. */
+.viz-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 10px;
+  border-left: 1px solid #31333f;
+}
+
+.viz-plus {
+  color: #8a90a2;
+  font-weight: 700;
+}
+
+.viz-row-art:empty {
+  display: none;
+}
+
+.viz-row-art .row-icon {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+}
+
+.viz-row-art .trait-badge {
+  width: 22px;
+  height: 24px;
+  margin: 0;
+}
+
+#vizRowSel {
+  width: auto;
+  max-width: 220px;
+  height: 28px;
+  padding: 0 6px;
+  border-left: 4px solid #4a4d5a;
+  font-size: 0.88em;
+  font-weight: 600;
+}
+
+#vizRowSel:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.viz-keys {
+  color: #6c7286;
+  font-size: 0.78em;
+  cursor: help;
+}
+
+.viz-what {
+  color: #c7cad6;
+  font-size: 0.92em;
+  font-weight: 600;
+}
+
+.viz-length {
+  margin-left: auto;
+  font-size: 0.85em;
+  color: #a3a8b8;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.viz-status-line {
+  color: #ffd166;
+  font-size: 0.88em;
+  margin: 0 0 6px;
+}
+
+.viz-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.viz-left {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.viz-stage,
+.viz-strip-wrap {
+  width: 100%;
+  line-height: 0;
+}
+
+.viz-stage canvas {
+  display: block;
+  border-radius: 6px;
+  background: #0d1016;
+}
+
+.viz-strip-wrap canvas {
+  display: block;
+  border-radius: 4px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.viz-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 4px;
+}
+
+.viz-controls button {
+  min-width: 32px;
+  height: 26px;
+  padding: 0 8px;
+  color: #fafafa;
+  background: #262730;
+  border: 1px solid #4a4d5a;
+  border-radius: 6px;
+  font-size: 0.8em;
+}
+
+.viz-controls button:hover {
+  border-color: #ff4b4b;
+}
+
+.viz-controls .viz-play {
+  min-width: 44px;
+  background: #ff4b4b;
+  border-color: #ff4b4b;
+  font-size: 0.9em;
+}
+
+.viz-controls select {
+  width: auto;
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 6px;
+  font-size: 0.85em;
+  line-height: 24px;
+}
+
+.viz-time {
+  margin-left: auto;
+  color: #a3a8b8;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.viz-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 3px 0;
+  color: #8a90a2;
+  font-size: 0.74em;
+}
+
+.viz-legend i,
+.viz-split-key i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+/* A few lines of log; the chart below gets the rest of the height. */
+.viz-log {
+  flex: none;
+  height: 84px;
+  overflow-y: auto;
+  border-top: 1px solid #262a36;
+  padding-top: 4px;
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  color: #c7cad6;
+}
+
+.viz-log div {
+  padding: 1px 4px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.viz-log div:hover {
+  background: #1d212c;
+}
+
+.viz-log div.now {
+  background: #22202a;
+}
+
+.viz-cast {
+  color: #ff6b6b;
+  font-weight: 600;
+}
+
+.viz-dim {
+  color: #7f8597;
+}
+
+/* the champion's card */
+.viz-card {
+  flex: 0 0 230px;
+  align-self: flex-start;
+  max-height: 100%;
+  overflow-y: auto;
+  font-size: 0.8em;
+  color: #c7cad6;
+  background: #171a23;
+  border: 1px solid #2a2e3b;
+  border-radius: 8px;
+  padding: 7px 8px;
+}
+
+.viz-card-head strong {
+  color: #fafafa;
+  font-size: 1.12em;
+}
+
+.viz-stars {
+  color: #e8c26a;
+}
+
+.viz-sub {
+  color: #8a90a2;
+  margin-top: 2px;
+}
+
+.viz-status {
+  margin: 5px 0 4px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #1f2430;
+}
+
+.viz-status.is-casting {
+  background: #3a1f24;
+  color: #ffb3b3;
+}
+
+.viz-status span {
+  color: #9aa3b8;
+}
+
+.viz-mana {
+  position: relative;
+  height: 15px;
+  margin-bottom: 4px;
+  border-radius: 4px;
+  background: #0b0d12;
+  overflow: hidden;
+}
+
+.viz-mana-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #3f74d6;
+}
+
+.viz-mana-fill.locked {
+  background: #4b5468;
+}
+
+.viz-mana span {
+  position: relative;
+  display: block;
+  text-align: center;
+  line-height: 15px;
+  font-size: 0.92em;
+  color: #fafafa;
+}
+
+.viz-mods {
+  max-height: 64px;
+  overflow-y: auto;
+  margin: 3px 0 4px;
+  padding: 2px 6px;
+  border-left: 2px solid #4a4d5a;
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+
+.viz-mods span {
+  color: #fafafa;
+}
+
+.viz-mods div {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* the card's numbers: two to a row, label left, value right; click one for its modifiers */
+.viz-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px 6px;
+}
+
+.viz-cell {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.viz-cell b {
+  color: #fafafa;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.viz-cell[data-stat] {
+  cursor: pointer;
+}
+
+.viz-cell[data-stat]:hover {
+  background: #1f2430;
+}
+
+.viz-cell.selected {
+  background: #262b38;
+}
+
+.viz-totals {
+  border-top: 1px solid #2a2e3b;
+  padding-top: 3px;
+}
+
+/* the damage so far by type */
+.viz-split {
+  margin: 5px 4px 2px;
+}
+
+.viz-split-bar {
+  display: flex;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #0b0d12;
+}
+
+.viz-split-bar i {
+  display: block;
+  height: 100%;
+}
+
+.viz-split-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 3px;
+  color: #a3a8b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.viz-effects,
+.viz-dummies {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.viz-dummies div {
+  margin-top: 2px;
+}
+
+/* ---------------- picker (champions, items, buffs) ---------------- */
+
+.picker {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: #161922;
+  border: 1px solid #3a3f4f;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+.picker-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #262a36;
+}
+
+.picker-title {
+  font-weight: 700;
+  font-size: 0.9em;
+}
+
+.picker-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.picker-body {
+  overflow-y: auto;
+  padding: 0 8px 8px;
+}
+
+.picker-group {
+  margin: 6px 0 2px;
+  color: #9aa0ae;
+  font-size: 0.72em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 2px;
+}
+
+/* The champion picker: fixed columns, so the portraits sit close together instead of spreading over the width. */
+.picker.compact .picker-grid {
+  grid-template-columns: repeat(auto-fill, 56px);
+}
+
+/* Small enough that "Mordekaiser" fits a column whole. */
+.picker.compact .picker-name {
+  font-size: 0.6em;
+}
+
+.picker-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px 1px 2px;
+  border-color: transparent;
+  border-radius: 8px;
+  background: none;
+  color: #c7cad6;
+}
+
+.picker-tile:hover,
+.picker-tile.active {
+  background: #232733;
+  border-color: #3a3f4f;
+  color: #fafafa;
+}
+
+.picker-tile.selected {
+  border-color: #ff4b4b;
+}
+
+/* A planned champion: shown greyed out, not selectable. */
+.picker-tile.planned {
+  cursor: default;
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+
+.picker-tile.planned:hover {
+  background: none;
+  border-color: transparent;
+  color: #c7cad6;
+}
+
+.picker-art {
+  width: 40px;
+  height: 40px;
+  border: 2px solid #3a3f4f;
+  border-radius: 6px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #0e1117;
+}
+
+.picker-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.picker-art.no-icon {
+  font-weight: 700;
+  color: #9aa0ae;
+}
+
+.picker-art.is-badge {
+  border: none;
+  background: none;
+}
+
+.picker-art .trait-badge {
+  width: 34px;
+  height: 38px;
+  margin: 0;
+}
+
+.picker-art .trait-glyph {
+  width: 21px;
+  height: 21px;
+}
+
+/* Two lines, so "Giant Slayer (vs Tank)" and "Seraphine (Superstar)" read
+   whole instead of as "Giant Slaye...". */
+.picker-name {
+  max-width: 100%;
+  height: 2.3em;
+  font-size: 0.66em;
+  line-height: 1.15;
+  text-align: center;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.picker-empty {
+  padding: 12px 2px;
+  color: #9aa0ae;
+  font-style: italic;
+}
+
+/* ---------------- hover card ---------------- */
+
+/* An item's, augment's or trait's in-game text from the selected build, shown
+   beside the pointer (app.js attachCard). Fixed, so column scroll never clips
+   it; pointer-events off so it never steals the hover it follows. */
+#hoverCard {
+  position: fixed;
+  z-index: 70;
+  max-width: min(340px, calc(100vw - 16px));
+  padding: 10px 12px;
+  background: #1a1d26;
+  border: 1px solid #3a3f4f;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  font-size: 0.88em;
+  line-height: 1.4;
+}
+
+#hoverCard .card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+#hoverCard .card-head img {
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  flex: none;
+}
+
+#hoverCard .card-name {
+  font-weight: 600;
+  font-size: 1.08em;
+}
+
+#hoverCard .card-kind {
+  color: #a3a8b8;
+  font-size: 0.9em;
+}
+
+#hoverCard .card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+#hoverCard .card-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+#hoverCard .card-stat img {
+  width: 16px;
+  height: 16px;
+}
+
+#hoverCard .card-tier {
+  color: #8a8f9e;
+  margin-top: 2px;
+}
+
+#hoverCard .card-tier.active {
+  color: #fafafa;
+  font-weight: 600;
+}
+
+/* a Team Traits card's line: label, then each stat with its glyph */
+#hoverCard .card-team-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+
+/* a stat tag inside a card line ("12%AP"), drawn as its glyph */
+#hoverCard .card-glyph {
+  width: 14px;
+  height: 14px;
+  margin: 0 2px 0 1px;
+  vertical-align: -2px;
+}
+
+#hoverCard .card-team-row.always {
+  color: #e6e8ee;
+}
+
+
+
+/* the simulator's note on a card (CARD_NOTE): a tag, then a sentence */
+#hoverCard .card-note {
+  margin-top: 6px;
+  color: #c7cad6;
+  font-size: 0.92em;
+}
+
+#hoverCard .card-note-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border: 1px solid #5aa9ff;
+  border-radius: 4px;
+  color: #9ccbff;
+  font-size: 0.85em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+#hoverCard .card-hint {
+  color: #8a8f9e;
+  font-size: 0.85em;
+  margin-top: 6px;
+  border-top: 1px solid #31333f;
+  padding-top: 4px;
+}
+
+/* ---------------- narrower windows ---------------- */
+
+/* Not room for the table and the viewer side by side: the pane goes under
+   the table and the page scrolls. */
+/* Side by side (wide screens): the chart ends where the DPS table does (alignChart sets its height; owner,
+   2026-11-20) and the viewer takes the rest, its board sized to fit (viz.js drawBoard) and its log the remainder. */
+@media (min-width: 1321px) {
+  #plotArea {
+    flex: none;
+  }
+  #viz {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .viz-log {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 1320px) {
+  #layout {
+    height: auto;
+    min-height: 100vh;
+  }
+  #workspace {
+    align-items: flex-start;
+  }
+  #sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+  #content {
+    flex-direction: column;
+  }
+  .results-col {
+    flex: none; /* stacked: its 44% share was of the width */
+  }
+  .results-wrap {
+    max-height: 62vh;
+  }
+  .pane {
+    flex: none;
+    min-width: 0;
+    height: 860px;
+  }
+}
+
+/* Phones: the setup column becomes a drawer that slides over the content. */
+@media (max-width: 900px) {
+  #sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    height: 100vh;
+    height: 100dvh; /* keeps the bottom reachable under mobile browser bars */
+    width: min(88vw, 340px);
+    z-index: 30;
+    transform: translateX(-105%); /* 105: keep the shadow off-screen too */
+    transition: transform 0.2s ease;
+    box-shadow: 4px 0 16px rgba(0, 0, 0, 0.5);
+  }
+  body.sidebar-open #sidebar {
+    transform: translateX(0);
+  }
+  #sidebarToggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    font-size: 1.2em;
+    z-index: 40;
+  }
+  body.sidebar-open #sidebarToggle {
+    position: fixed;
+    top: 8px;
+    left: calc(min(88vw, 340px) + 8px);
+  }
+  body.sidebar-open #sidebarBackdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(0, 0, 0, 0.55);
+  }
+  #topbar {
+    padding: 8px 10px;
+    gap: 8px 14px;
+  }
+  #content {
+    padding: 10px;
+  }
+  .viz-body {
+    flex-direction: column;
+  }
+  .viz-card {
+    flex: none;
+    width: 100%;
+  }
+  .pane {
+    height: auto;
+  }
+  #plotArea {
+    height: 340px;
+  }
+}

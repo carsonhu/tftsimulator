@@ -1,0 +1,21 @@
+name: Redeploy the beta (tftsimulator.app/beta)
+
+# This branch is generated (the simulator's source is private). A push here asks main's Pages workflow, which
+# publishes main at the root and this branch under /beta, to run again.
+on:
+  push:
+    branches:
+      - set19
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run main's Pages deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run stlite-pages.yml --ref main --repo "${{ github.repository }}"
