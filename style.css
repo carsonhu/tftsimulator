@@ -2111,6 +2111,41 @@ tbody tr:hover td {
   background: #22202a;
 }
 
+/* The whole fight's log (viz.js openFullLog; owner, 2026-12-01): over the viewer's left column while the pointer
+   is on the log, later events than the playhead dimmed. */
+.viz-left {
+  position: relative;
+}
+
+.viz-log.viz-log-full {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  height: auto;
+  padding: 0 4px 4px;
+  border: 1px solid #3a3d4a;
+  border-radius: 8px;
+  background: #11141b;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+
+.viz-log-full div.later {
+  opacity: 0.45;
+}
+
+.viz-log-full .viz-log-full-head {
+  position: sticky;
+  top: 0;
+  z-index: 1; /* above the dimmed rows: their opacity paints them over an unindexed sticky head */
+  padding: 5px 4px 4px;
+  background: #11141b;
+  cursor: default;
+}
+
+.viz-log-full .viz-log-full-head:hover {
+  background: #11141b;
+}
+
 .viz-cast {
   color: #ff6b6b;
   font-weight: 600;

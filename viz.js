@@ -83,6 +83,20 @@ const FightViewer = (() => {
       const row = event.target.closest("[data-tick]");
       if (row) seek(Number(row.dataset.tick));
     });
+    // The whole fight's log over the left column while the pointer is on the log (owner, 2026-12-01). Not on touch
+    // screens: a tap is a hover there, so tapping a log line would cover the board.
+    el.vizLogFull = document.createElement("div");
+    el.vizLogFull.className = "viz-log viz-log-full";
+    el.vizLogFull.hidden = true;
+    el.vizLog.parentElement.appendChild(el.vizLogFull);
+    el.vizLog.addEventListener("mouseenter", () => {
+      if (v.trace && window.matchMedia("(hover: hover)").matches) openFullLog();
+    });
+    el.vizLogFull.addEventListener("mouseleave", () => (el.vizLogFull.hidden = true));
+    el.vizLogFull.addEventListener("click", (event) => {
+      const row = event.target.closest("[data-tick]");
+      if (row) seek(Number(row.dataset.tick));
+    });
     new ResizeObserver(() => draw()).observe(el.vizStage);
     new ResizeObserver(() => draw()).observe(el.viz); // its height is the pane's rest when the chart is aligned
   }
@@ -197,6 +211,8 @@ const FightViewer = (() => {
     }
     // a cast's lock, for the board's cast ring and the strip
     v.casts = trace.marks.filter((m) => m.kind === "cast");
+    v.traceSeq = (v.traceSeq || 0) + 1; // the whole-fight log is rebuilt for it
+    if (!el.vizLogFull.hidden) openFullLog();
   }
 
   // ------------------------------------------------------------------ playback
@@ -743,6 +759,42 @@ const FightViewer = (() => {
       ? out.map((e) => `<div data-tick="${e.t}" class="${e.t === tick ? "now" : ""}">` +
           `<span class="viz-dim">${(e.t / tr.tps).toFixed(2)}s</span> ${describe(e)}</div>`).join("")
       : `<div class="viz-dim">Nothing has happened yet.</div>`;
+    if (!el.vizLogFull.hidden) markFullLog(tick, false);
+  }
+
+  // Every event of the fight, newest first like the log; built once per trace, then only re-marked as the playhead
+  // moves: its rows "now", later ones dimmed.
+  function openFullLog() {
+    const tr = v.trace;
+    if (el.vizLogFull.dataset.built !== String(v.traceSeq)) {
+      const out = tr.damage.map((d) => ({ t: d.t, damage: d }))
+        .concat(v.casts.map((c) => ({ t: c.t, cast: c })))
+        .sort((a, b) => b.t - a.t || (a.cast ? -1 : 0) - (b.cast ? -1 : 0));
+      el.vizLogFull.innerHTML = `<div class="viz-log-full-head viz-dim">Whole fight: ${out.length} events</div>` +
+        out.map((e) => `<div data-tick="${e.t}"><span class="viz-dim">${(e.t / tr.tps).toFixed(2)}s</span> ` +
+          `${describe(e)}</div>`).join("");
+      el.vizLogFull.dataset.built = String(v.traceSeq);
+    }
+    el.vizLogFull.hidden = false;
+    markFullLog(v.shownTick, true);
+  }
+
+  // center: put the playhead's row mid-box (on opening); otherwise scroll only when it has left the box, so a
+  // click on a row in view doesn't move the list under the pointer
+  function markFullLog(tick, center) {
+    let current = null;
+    for (const row of el.vizLogFull.querySelectorAll("[data-tick]")) {
+      const t = Number(row.dataset.tick);
+      row.classList.toggle("now", t === tick);
+      row.classList.toggle("later", t > tick);
+      if (!current && t <= tick) current = row;
+    }
+    if (!current) return;
+    const box = el.vizLogFull;
+    const top = current.offsetTop;
+    if (center) box.scrollTop = top - box.clientHeight / 2;
+    else if (top < box.scrollTop || top > box.scrollTop + box.clientHeight - current.offsetHeight)
+      box.scrollTop = top - box.clientHeight / 2;
   }
 
   return { init, load };
