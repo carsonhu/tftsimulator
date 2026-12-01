@@ -2680,3 +2680,15 @@ tbody tr:hover td {
     height: 340px;
   }
 }
+
+/* Touch screens have no hover. A control that a hover reveals made iOS Safari treat the first tap on a table row
+   as a hover and drop its click (only the icon worked), and the item slot's x was an invisible target. There they
+   are always shown. */
+@media (hover: none) {
+  #resultsTable tbody .row-add {
+    visibility: visible;
+  }
+  .item-slot .slot-clear {
+    opacity: 1;
+  }
+}
