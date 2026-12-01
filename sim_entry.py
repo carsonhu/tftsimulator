@@ -360,8 +360,11 @@ def _slice_inputs(slice_name, cfg):
         return (no_item, team_sweep_buffs([b for b in cfg.get('buffs', []) if b[0] in team]))
     if slice_name == 'Augment/Buff':
         buffs = []
+        held = _build(cfg).data['augments']
         for c in sorted(set19buffs.augments):
             cls = getattr(set19buffs, c)
+            if cls.KEY and cls.KEY not in held:
+                continue
             spec = _row_input_spec(cls)
             buffs.append(cls(1, int(typed.get(c, spec['Default']))) if spec else cls())
         return (no_item, buffs)

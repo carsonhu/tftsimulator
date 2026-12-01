@@ -293,6 +293,25 @@ class SeraphimsStaff(BuildAugment):
             champion.manaRegen.modify('+', self.staffs * self.value(champion, 'ManaPerSecond'))
         return input_
 
+class _JeweledLotus(BuildAugment):
+    ROWS = ()
+    PERCENT = 0.01
+
+    def stats(self, champion):
+        for attr, row in self.ROWS:
+            getattr(champion, attr).modify('+', self.value(champion, row) * self.PERCENT)
+        champion.addPrecision()
+
+@register('augment')
+class JeweledLotusI(_JeweledLotus):
+    KEY, display_name = ('DA_JeweledLotus_I', 'Jeweled Lotus I')
+    ROWS = (('crit', 'CritChance_I'),)
+
+@register('augment')
+class JeweledLotusII(_JeweledLotus):
+    KEY, display_name = ('DA_JeweledLotus_II', 'Jeweled Lotus II')
+    ROWS = (('crit', 'CritChance_II'), ('critDmg', 'CritDamage_II'))
+
 @register('augment')
 class DigOnThis(BuildAugment):
     KEY, display_name = ('DA_Jazz19_DigOnThis', 'Dig on This')
