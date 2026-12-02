@@ -479,6 +479,7 @@ def run_slice(cfg, full=False):
 HIT_ITEMS_AD = [(None, ['Deathblade']), (None, ['InfinityEdge']), (None, ['LastWhisper']), (None, ['GiantSlayer']), (None, ['GiantSlayerNoTank']), (None, ['SteraksGage']), (None, ['HandOfJustice']), (None, ['JeweledGauntlet']), (None, ['StrikersFlail'])]
 HIT_ITEMS_AP = [(None, ['ArchangelsStaff']), (None, ['RabadonsDeathcap']), (None, ['InfinityEdge']), (None, ['JeweledGauntlet']), (None, ['StrikersFlail']), (None, ['GiantSlayer']), (None, ['GiantSlayerNoTank']), (None, ['HandOfJustice']), (None, ['VoidStaff']), (None, ['NashorsTooth']), ('Spear of Shojin / Blue Buff', ['SpearOfShojin', 'BlueBuff'])]
 HIT_SECONDS = 10
+HIT_SECONDS_STEP = 5
 
 def run_hits(cfg):
     import single_hit
@@ -489,7 +490,9 @@ def run_hits(cfg):
     mode = cfg.get('hitMode') if cfg.get('hitMode') in modes else single_hit.default_mode(champ)
     which = single_hit.item_lists(champ)
     ap = which in ('ap', 'both')
-    seconds = float(cfg.get('hitSeconds', HIT_SECONDS)) if ap else 0.0
+    step = getattr(champ, 'HIT_SECONDS_STEP', HIT_SECONDS_STEP)
+    seconds = round(float(cfg.get('hitSeconds', HIT_SECONDS)) / step) * step if ap else 0.0
+    extra = [(None, [c]) for c in getattr(champ, 'HIT_ITEMS_EXTRA', ())]
 
     def hit(item):
         return single_hit.damage(champ, enemy, item, False, mode, layout, seconds, explain=True)
@@ -501,7 +504,7 @@ def run_hits(cfg):
         item = getattr(set19items, classes[0])
         return {'cls': classes[0], 'label': label or getattr(item, 'display_name', classes[0]), 'icons': classes, 'damage': round(dmg, 1), 'ratio': round(dmg / base, 2) if base else 0, 'math': math}
     rows = [{'cls': 'NoItem', 'label': BASE_LABEL, 'icons': [], 'damage': round(base, 1), 'ratio': 1.0, 'math': base_math}]
-    for label, classes in _hit_items(which):
+    for label, classes in list(_hit_items(which)) + extra:
         if not radiant:
             rows.append(row(label, classes, hit(getattr(set19items, classes[0])())))
             continue
@@ -512,7 +515,7 @@ def run_hits(cfg):
         else:
             rows += [row(None, [c], r) for c, r in shared]
     rows.sort(key=lambda r: r['damage'], reverse=True)
-    return {'modes': list(modes), 'mode': mode, 'ap': ap, 'both': which == 'both', 'seconds': seconds if ap else None, 'radiant': radiant, 'per': _hit_unit(champ, mode), 'rows': rows}
+    return {'modes': list(modes), 'mode': mode, 'ap': ap, 'both': which == 'both', 'seconds': seconds if ap else None, 'secondsStep': step, 'secondsLabel': "Archangel's / Guinsoo's at" if 'GuinsoosRageblade' in getattr(champ, 'HIT_ITEMS_EXTRA', ()) else "Archangel's at", 'radiant': radiant, 'per': _hit_unit(champ, mode), 'rows': rows}
 
 def _hit_items(which):
     if which != 'both':

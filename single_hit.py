@@ -10,7 +10,7 @@ MAX_TICKS = 60 * 30
 def _assume(champion, dummies, items, seconds):
     import set19items
     for item in items:
-        if isinstance(item, set19items.ArchangelsStaff):
+        if isinstance(item, (set19items.ArchangelsStaff, set19items.GuinsoosRageblade)):
             item.next_k = 1
             while seconds >= item.next_k * item.period_seconds(champion) - 1e-09:
                 item.per_stack(champion)

@@ -2770,6 +2770,8 @@ class Sona(BuildChampion):
     MODE = 'No band'
     AREA = True
     HP_NOT_IN_BUILD = True
+    HIT_ITEMS_EXTRA = ('GuinsoosRageblade',)
+    HIT_SECONDS_STEP = 1
     PORTRAIT = 'Sona'
     PULSE, CAST = ('CD_Sona19_PassivePulse', 'CD_Sona19_Spell')
     MISSILE_FLIGHT = 0.7495

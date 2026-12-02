@@ -2085,6 +2085,10 @@ function renderHits(payload) {
   $("hitPer").textContent = payload.per ? `per ${payload.per}` : "";
   $("hitTimeField").hidden = !payload.ap;
   if (payload.ap) {
+    // the step is the champion's (Sona: 1 s, Guinsoo's stacks); the notches stay at Archangel's 5 s stacks
+    $("hitSeconds").step = payload.secondsStep;
+    $("hitTimeLabel").textContent = payload.secondsLabel;
+    state.hit.seconds = payload.seconds; // snapped to the step by the worker
     $("hitSeconds").value = payload.seconds;
     $("hitSecondsValue").textContent = payload.seconds + " s";
   }
