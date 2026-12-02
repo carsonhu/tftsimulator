@@ -2455,8 +2455,316 @@ class Graves(BuildChampion):
         self.emit(ONHIT_PRE, CombatEvent(self, target, dtype='physical', tags=tags, time=now, effectiveness=eff), items)
         self.doDamage(target, items, self.crit.stat if self.canSpellCrit else 0, crit_dmg * amp, dmg * amp, 'physical', now, tags=tags)
         self.emit(ONHIT_AFTER, CombatEvent(self, target, tags=tags, time=now, effectiveness=eff), items)
-champ_list = ['Neeko', 'Varus', 'Draven', 'Kaisa', 'Yunara', 'Ziggs', 'Senna', 'Ezreal', 'Lux', 'Gnar', 'Malzahar', 'Samira', 'Karthus', 'OlafHeroAugment', 'Ashe', 'Viego', 'Kayle', 'Lucian', 'RenataGlasc', 'Zoe', 'Bard', 'Syndra', 'Briar', 'Xayah', 'Katarina', 'Kayn', 'Qiyana', 'Seraphine', 'SeraphineRisingStar', 'SeraphineSuperstar', 'Yuumi', 'Yone', 'Tristana', 'Mel', 'Jinx', 'Ahri', 'Jhin', 'Vladimir', 'Alune', 'Yasuo', 'Vayne', 'Aphelios', 'Aurora']
-planned_champs = {'AnnieHeroAugment': 'DA_Annie19_HeroAugment_Override', 'Evelynn': 'DA_Evelynn19', 'Jax': 'DA_Jax19', 'AkaliKDA': 'DA_AkaliKDA19', 'AkaliTrueDamage': 'DA_Akali_TrueDamage19', 'Gwen': 'DA_Gwen19', 'MissFortune': 'DA_MissFortune19', 'Mordekaiser': 'DA_Mordekaiser19', 'Taliyah': 'DA_Taliyah19', 'Teemo': 'DA_Teemo19', 'TwistedFate': 'DA_TwistedFate19', 'Vi': 'DA_Vi19', 'Zeri': 'DA_Zeri19', 'BaronNashor': 'DA_BaronNashor19', 'Smeech': 'DA_Smeech19', 'Sona': 'DA_Sona19'}
+
+class Jax(BuildChampion):
+    KEY = 'DA_Jax19'
+    AREA = True
+    TARGETS_SHAPE, TARGETS_DEFAULT, TARGETS_MAX = ('spokes', 3, 5)
+    CAST = 'CD_Jax19_SlamOnTarget'
+    EDM = 'DA_EDM19'
+    LASER_DISTANCE, LASER_WIDTH = (2200.0, 220.0)
+    BACKUP_DISTANCE = 400.0
+
+    def __init__(self, level, build=None):
+        super().__init__(level, build)
+        self.deal_damage_at = self.chrono_event(self.CAST, 'DealDamage')
+        self.unlock_at = self.chrono_event(self.CAST, 'Unlock')
+
+    def slam_damage(self, level, AD, AP):
+        return self.row('APDamage', star=level) * AP
+
+    def beam_damage(self, level, AD, AP):
+        return self.row('EDM_APDamage', star=level) * AP
+
+    def edm_upgrade(self):
+        return self.has_trait(self.EDM) and self.trait_tier(self.EDM) > 0
+
+    def beam_hits(self, target):
+        dummies = layout.in_play(self.opponents)
+        sx, sy = layout.world(target.hex)
+        n = int(self.row('EDM_NumBeams'))
+
+        def dist(d):
+            x, y = layout.world(d.hex)
+            return math.hypot(x - sx, y - sy)
+        others = sorted((d for d in dummies if d is not target), key=dist)[:n]
+        if others:
+            aims = [layout.world(others[i % len(others)].hex) for i in range(n)]
+        else:
+            jx, jy = layout.world(self.hex)
+            face = math.atan2(sy - jy, sx - jx)
+            aims = [(jx + self.BACKUP_DISTANCE * math.cos(face + math.radians(30 * i - 60)), jy + self.BACKUP_DISTANCE * math.sin(face + math.radians(30 * i - 60))) for i in range(1, n + 1)]
+        hits = []
+        for ax, ay in aims:
+            length = math.hypot(ax - sx, ay - sy) or 1
+            ux, uy = ((ax - sx) / length, (ay - sy) / length)
+            inside = []
+            for d in dummies:
+                x, y = layout.world(d.hex)
+                a, off = ((x - sx) * ux + (y - sy) * uy, abs((x - sx) * uy - (y - sy) * ux))
+                if -1e-09 <= a <= self.LASER_DISTANCE + 1e-09 and off <= self.LASER_WIDTH / 2 + 1e-09:
+                    inside.append(d)
+            hits.append([(d, i) for i, d in enumerate(sorted(inside, key=dist))])
+        return hits
+
+    def performAbility(self, opponents, items, time):
+        target = opponents[0]
+
+        def beam(hits, now):
+            falloff = 1 - self.row('EDM_DamageReductionPerEnemyHit')
+            self.trace('beam', at=target, hit=[d for d, _ in hits if d is not target])
+            for d, i in hits:
+                self.multiTargetSpell([d], self.items, now, 1, lambda level, AD, AP, f=falloff ** i: self.beam_damage(level, AD, AP) * f, 'magical')
+
+        def slam():
+            now = self.tick / TPS
+            self.multiTargetSpell([target], self.items, now, 1, self.slam_damage, 'magical')
+            self.simulateLaunch(self.items)
+            if self.edm_upgrade():
+                for hits in self.beam_hits(target):
+                    beam(hits, now)
+
+        def buff():
+            self.aspd.modify('MultiplyAdditive', 1 + self.row('ASonCast'))
+        self.schedule_tick(self.tick + ticks_up(self.deal_damage_at), slam)
+        self.schedule_tick(self.tick + ticks_up(self.unlock_at), buff)
+
+class Vi(BuildChampion):
+    KEY = 'DA_Vi19'
+    AREA = True
+    TARGETS_DEFAULT = 4
+    INTRO, OUTRO = ('CD_Vi19_SpellIntro', 'CD_Vi19_SpellOutro')
+    STRIKES = ('CD_Vi19_Spell_LeftGroundStrike', 'CD_Vi19_Spell_RightGroundStrike')
+    SLAM_SPEED_MULT = 1.5
+    AOE_HEXES = 2
+    EDM = 'DA_EDM19'
+    ATTACKS = (('LaunchAttack', 2), ('LaunchAttack', 1), ('LaunchAttack', 0))
+
+    def __init__(self, level, build=None):
+        super().__init__(level, build)
+        t, ch = (self.timing, self.chrono(self.data.timing['attack_chrono']))
+        launches = sorted((s for e, s in ch['events'] if e == 'LaunchAttack'))
+        t.variants = [{'selector': i + 1, 'min_as': None, 'launch': launches[k], 'length': t.attack_len, 'rate_threshold': None} for i, (_, k) in enumerate(self.ATTACKS)]
+        t.animations = len(self.ATTACKS)
+        t.source['variants'] = ''
+        self.start_slamming = ticks_up(self.chrono_event(self.INTRO, 'StartSlamming'))
+        steps = {ticks_up(self.chrono(c)['length'] / self.SLAM_SPEED_MULT) for c in self.STRIKES}
+        if len(steps) != 1:
+            raise BuildDataError(f'{self.KEY}: the ground strikes differ in length ({sorted(steps)}) in build {self.build.version}')
+        self.strike_ticks = steps.pop()
+        self.outro_ticks = ticks_up(self.chrono(self.OUTRO)['length'])
+        self.sequence_start = 0
+        self._set_locks()
+
+    def _next_animation(self):
+        return ((self.launches - self.sequence_start) % self.timing.animations + 1, self.aspd.stat)
+
+    def slam_damage(self, level, AD, AP):
+        return self.row('ADDamageOnTarget', star=level) * AD
+
+    def splash_damage(self, level, AD, AP):
+        return self.row('ADDamageOnOtherUnits', star=level) * AD
+
+    def slams(self):
+        extra = self.row('EDMExtraSlams') if self.trait_tier(self.EDM) > 0 else 0
+        return int(self.row('BoardSlamsTotal') + extra)
+
+    def _set_locks(self):
+        lock = self.start_slamming + self.slams() * self.strike_ticks + self.outro_ticks
+        self.timing.cast_lock, self.timing.mana_lock = ((lock + 1) / TPS, lock / TPS)
+        self.timing.source['cast_lock'] = self.timing.source['mana_lock'] = ''
+
+    def cast_time(self):
+        self._set_locks()
+        return self.timing.cast_lock
+
+    def performAbility(self, opponents, items, time):
+        target, n = (opponents[0], self.slams())
+        self._set_locks()
+        self.sequence_start = self.launches
+
+        def slam(k):
+            now = self.tick / TPS
+            self.multiTargetSpell([target], self.items, now, 1, self.slam_damage, 'physical')
+            others = self.nearby(target, self.AOE_HEXES)
+            if others:
+                self.trace('area', at=target, hit=others)
+                self.multiTargetSpell(others, self.items, now, len(others), self.splash_damage, 'physical')
+            if k % int(self.row('NumStrikesForSimulatedAuto')) == 0:
+                self.simulateLaunch(self.items)
+        for k in range(1, n + 1):
+            self.schedule_tick(self.tick + self.start_slamming + k * self.strike_ticks, lambda k=k: slam(k))
+
+class TwistedFate(BuildChampion):
+    KEY = 'DA_TwistedFate19'
+    SPELL = 'GA_TwistedFate19_Spell'
+    AREA = True
+    TARGETS_DEFAULT = 3
+    CARD = 'CD_TwistedFate19_CardProjectile'
+    THROWS = 5
+    CARDS = 3
+    TRICKSHOT = 'DA_Trickshot19'
+    HIT_EMPOWERED = 'throws_left'
+
+    def __init__(self, level, build=None):
+        super().__init__(level, build)
+        self.timing.mana_lock = 10 ** 6
+        self.timing.source['mana_lock'] = ''
+        self.throws_left = 0
+        self._this_card = False
+
+    def primary_damage(self, level, AD, AP):
+        return self.row('PrimaryTargetDamage', star=level) * AP
+
+    def secondary_damage(self, level, AD, AP):
+        return self.row('APDamage', star=level) * AP
+
+    def performAbility(self, opponents, items, time):
+        self.aspd.modify('MultiplyAdditive', 1 + self.row('AttackSpeed'), key='tf_cards')
+        self.throws_left = self.THROWS
+
+    def onLaunch(self, opponents, items):
+        self._this_card = self.throws_left > 0
+        if self._this_card:
+            self.throws_left -= 1
+            if self.throws_left == 0:
+                self.schedule_tick(self.tick + 1, self._cards_done)
+
+    def _cards_done(self):
+        self.aspd.remove('tf_cards')
+        self.mana_locked_until = self.tick
+
+    def card_targets(self, target):
+        others = self.nearest(self.CARDS - 1, exclude=(target,))
+        picks = [target] + others
+        return [picks[i % len(picks)] for i in range(self.CARDS)]
+
+    def fire_attack(self, opponents, items, moment, paid):
+        if not self._this_card:
+            return super().fire_attack(opponents, items, moment, paid)
+        for i, d in enumerate(self.card_targets(opponents[0])):
+            flight = self.chrono_projectile_ticks(self.CARD, 'Card', self.target_hexes(d))
+            self.fly(self.tick, flight, d, lambda d=d, p=i == 0: self._card_lands(d, p, [d], 0), name='card')
+
+    def _card_lands(self, target, primary, hit, k):
+        r = self.trait_value(self.TRICKSHOT, 'RichochetDamage') ** k if k else 1
+        eff = r * (1 if primary else self.row('SecondaryOnHitEffectiveness'))
+        dmg = (self.primary_damage if primary else self.secondary_damage)(self.level, self.bonus_ad.stat, self.ap.stat) * r
+        crit_dmg = dmg * self.critDamage() if self.canSpellCrit else dmg
+        amp = self.dmgMultiplier.stat * self.extraDmgMultiplier.stat
+        now = self.tick / TPS
+        tags = damage_tags('magical', UNIT, ON_HIT, ON_SPELL, *((IS_ATTACK,) if primary and (not k) else ()))
+        self.emit(ONHIT_PRE, CombatEvent(self, target, dtype='magical', tags=tags, time=now, effectiveness=eff), self.items)
+        self.doDamage(target, self.items, self.crit.stat if self.canSpellCrit else 0, crit_dmg * amp, dmg * amp, 'magical', now, tags=tags)
+        self.emit(ONHIT_AFTER, CombatEvent(self, target, tags=tags, time=now, effectiveness=eff), self.items)
+        if k < self.trait_value(self.TRICKSHOT, 'NumRichochets'):
+            nxt, hexes = self.ricochet(target, hit)
+            step = self.chrono_projectile_ticks(self.CARD, 'Card', hexes)
+            self.fly(self.tick, step, nxt, lambda: self._card_lands(nxt, primary, hit + [nxt], k + 1), source=target, name='ricochet')
+
+class MissFortune(BuildChampion):
+    KEY = 'DA_MissFortune19'
+    SPELL = 'GA_MissFortune19_Spell'
+    AREA = True
+    CAST = 'CD_MissFortune19_CastAnim'
+    PINBALL = 'CD_MissFortune19_PinballProjectile'
+    HIT_SPACING = 26
+
+    def __init__(self, level, build=None):
+        super().__init__(level, build)
+        self.launch_at = self.chrono_event(self.CAST, 'LaunchProjectile')
+
+    def pinball_damage(self, level, AD, AP):
+        return self.row('DamageAmountPhysical', star=level) * AD + self.row('DamageAmountMagic', star=level) * AP
+
+    def multipliers(self):
+        out, m = ([], 1.0)
+        for _ in range(int(self.row('ProjectileHitNumBeforeExpire'))):
+            out.append(m)
+            m = max(m * (1 - self.row('DamageReductionPerHit')), self.row('MinimumDamagePercent'))
+        return out
+
+    def pinball_path(self, target):
+        dummies = [target] + [d for d in layout.in_play(self.opponents) if d is not target]
+        first = self.chrono_projectile_ticks(self.PINBALL, 'Pinball', self.target_hexes(target))
+        return [(dummies[i % len(dummies)], first + i * self.HIT_SPACING, m) for i, m in enumerate(self.multipliers())]
+
+    def performAbility(self, opponents, items, time):
+        target = opponents[0]
+
+        def pinball():
+            self.simulateLaunch(self.items)
+            for d, at, m in self.pinball_path(target):
+                self.schedule_tick(self.tick + at, lambda d=d, m=m: self.multiTargetSpell([d], self.items, self.tick / TPS, 1, lambda level, AD, AP, m=m: self.pinball_damage(level, AD, AP) * m, 'physical'))
+        self.schedule_tick(self.tick + ticks_up(self.launch_at), pinball)
+
+class Zeri(BuildChampion):
+    KEY = 'DA_Zeri19'
+    AREA = True
+    TARGETS_SHAPE, TARGETS_DEFAULT, TARGETS_MIN, TARGETS_MAX = ('star', 8, 7, 9)
+    CAST = 'CD_Zeri19_CastAnim_new'
+    BAT = 'CD_Zeri19_UniqueTrait_Bat'
+    POINTS_PER_LASER, LINE_WIDTH, START_OFFSET = (7, 250.0, 2)
+    LASER_INTERVAL = 0.05
+
+    def __init__(self, level, build=None):
+        super().__init__(level, build)
+        self.boom_at = self.chrono_event(self.CAST, 'Boom')
+        self.goth_hit = set()
+
+    def laser_damage(self, level, AD, AP):
+        return self.row('LaserDamageAD', star=level) * AD + self.row('LaserDamageAP', star=level) * AP
+
+    def laser_lines(self, target):
+        dummies = layout.in_play(self.opponents)
+        n = int(self.row('NumLasers'))
+        points = n * self.POINTS_PER_LASER
+        tx, ty = layout.world(target.hex)
+        zx, zy = layout.world(self.hex)
+        start = math.atan2(zy - ty, zx - tx)
+        step = 2 * math.pi / points
+        lines = []
+        for k in range(n):
+            best = None
+            for j in range(self.POINTS_PER_LASER):
+                a = start + (self.START_OFFSET + k * self.POINTS_PER_LASER + j) * step
+                ux, uy = (math.cos(a), math.sin(a))
+                hit = []
+                for d in dummies:
+                    x, y = layout.world(d.hex)
+                    if abs((x - tx) * uy - (y - ty) * ux) <= self.LINE_WIDTH / 2 + 1e-09:
+                        hit.append(d)
+                if best is None or len(hit) > len(best):
+                    best = hit
+            lines.append(best)
+        return lines
+
+    def performAbility(self, opponents, items, time):
+        target = opponents[0]
+        every = int(self.row('SimulateAutoEveryXLasers'))
+
+        def laser(k, hit):
+            pierce = self.row('ArmorPen')
+            for d in hit:
+                self.multiTargetSpell([d], self.items, self.tick / TPS, 1, self.laser_damage, 'physical', ability_armor_pierce=pierce)
+            if k % every == 0:
+                self.simulateLaunch(self.items)
+        lines = self.laser_lines(target)
+        for k, hit in enumerate(lines, 1):
+            at = ticks_up(self.boom_at + (k - 1) * self.LASER_INTERVAL)
+            self.schedule_tick(self.tick + at, lambda k=k, hit=hit: laser(k, hit))
+
+    def doDamage(self, opponent, items, critChance, damageIfCrit, damage, dtype, time, tags=frozenset(), ability_armor_pierce=0, ability_mr_pierce=0):
+        super().doDamage(opponent, items, critChance, damageIfCrit, damage, dtype, time, tags, ability_armor_pierce, ability_mr_pierce)
+        if id(opponent) not in self.goth_hit:
+            self.goth_hit.add(id(opponent))
+            flight = self.chrono_projectile_ticks(self.BAT, 'Bat', layout.distance(self, opponent))
+            self.schedule_tick(self.tick + flight, self._bat_arrives)
+
+    def _bat_arrives(self):
+        self.bonus_ad.modify('+', self.row('UniqueTraitADSteal'))
+champ_list = ['Neeko', 'Varus', 'Draven', 'Kaisa', 'Yunara', 'Ziggs', 'Senna', 'Ezreal', 'Lux', 'Gnar', 'Malzahar', 'Samira', 'Karthus', 'OlafHeroAugment', 'Ashe', 'Viego', 'Kayle', 'Lucian', 'RenataGlasc', 'Zoe', 'Bard', 'Syndra', 'Briar', 'Xayah', 'Katarina', 'Kayn', 'Qiyana', 'Seraphine', 'SeraphineRisingStar', 'SeraphineSuperstar', 'Yuumi', 'Yone', 'Tristana', 'Mel', 'Jinx', 'Ahri', 'Jhin', 'Vladimir', 'Alune', 'Yasuo', 'Vayne', 'Aphelios', 'Aurora', 'Jax', 'Vi', 'TwistedFate', 'MissFortune', 'Zeri']
+planned_champs = {'AnnieHeroAugment': 'DA_Annie19_HeroAugment_Override', 'Evelynn': 'DA_Evelynn19', 'AkaliKDA': 'DA_AkaliKDA19', 'AkaliTrueDamage': 'DA_Akali_TrueDamage19', 'Gwen': 'DA_Gwen19', 'Mordekaiser': 'DA_Mordekaiser19', 'Taliyah': 'DA_Taliyah19', 'Teemo': 'DA_Teemo19', 'BaronNashor': 'DA_BaronNashor19', 'Smeech': 'DA_Smeech19', 'Sona': 'DA_Sona19'}
 planned_labels = {'AnnieHeroAugment': 'Annie (Hero)', 'AkaliKDA': 'Akali (K/DA)', 'AkaliTrueDamage': 'Akali (True Damage)'}
 
 class TrainingDummy(Champion):

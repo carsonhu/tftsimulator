@@ -21,6 +21,7 @@ from traits.jazz import *
 from traits.beach_pop import *
 from traits.gu_feng import *
 from traits.manager import *
+from traits.edm import *
 from augments.combat import *
 from registry import REGISTRIES
 class_buffs = REGISTRIES['trait']

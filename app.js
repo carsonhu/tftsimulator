@@ -1353,7 +1353,11 @@ async function selectChampion(name, { keepLevel, keepConfig = false }) {
   $("targetsRow").title =
     meta.targetsShape === "line"
       ? "The target and the enemies standing in a line behind it, which the champion's piercing shots pass through."
-      : "The target and the enemies next to it, which the champion's area damage hits.";
+      : meta.targetsShape === "spokes"
+        ? "The target, the enemies next to it, and more standing behind those, in line with the target."
+        : meta.targetsShape === "star"
+          ? "The target and the enemies spread out around it, 2 or more hexes apart, as on a real board."
+          : "The target and the enemies next to it, which the champion's area damage hits.";
   renderTargetsSeg();
 
   const levelSel = $("level");

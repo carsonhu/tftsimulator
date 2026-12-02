@@ -18,7 +18,8 @@ def ring(center, radius):
             out.append((q, r))
             q, r = (q + dq, r + dr)
     return out
-SHAPES = ('cluster', 'line', 'rings')
+SHAPES = ('cluster', 'line', 'rings', 'spokes', 'star')
+SPOKES = 2
 
 class Layout:
 
@@ -43,6 +44,10 @@ class Layout:
             free = [(target[0] + k, 0) for k in range(1, self.targets)]
         elif self.shape == 'rings':
             free = self._ring_spots(target)
+        elif self.shape == 'spokes':
+            free = self._spoke_spots(target)
+        elif self.shape == 'star':
+            free = self._star_spots(target)
         else:
             free = [h for h in ring(target, 1) + ring(target, 2) if h != (0, 0)]
         spots = [target] + free[:self.targets - 1]
@@ -51,6 +56,23 @@ class Layout:
             dummy.in_play = i < len(spots)
             dummy.hex = spots[i] if dummy.in_play else (target[0] + 10 + i, 0)
     ARMS = ((1, 0), (1, -1))
+
+    def _spoke_spots(self, target):
+        firsts = [h for h in ring(target, 1) if h != (0, 0)][:SPOKES]
+        spots = []
+        for i in range(self.targets - 1):
+            k, n = (i % SPOKES, i // SPOKES + 1)
+            dq, dr = (firsts[k][0] - target[0], firsts[k][1] - target[1])
+            spots.append((target[0] + n * dq, target[1] + n * dr))
+        return spots
+
+    def _star_spots(self, target):
+        axes = [(h[0] - target[0], h[1] - target[1]) for h in ring(target, 1)]
+        spots, n = ([], 2)
+        while len(spots) < self.targets - 1:
+            spots += [h for h in ((target[0] + n * dq, target[1] + n * dr) for dq, dr in axes) if h != (0, 0)]
+            n += 1
+        return spots[:self.targets - 1]
 
     def _ring_spots(self, target):
         used, spots = (set(), [])
