@@ -28,9 +28,13 @@ class KDA(BuildTrait):
         champion.fullMana.modify('MultiplyCompound', 1 - self.row(champion, 'ManaReduction') * m, channel=2)
 
     def performAbility(self, phase, time, champion, input_=0):
-        if not self._member(champion) or champion.trait_tier(self.KEY) < 3:
+        if not self._member(champion):
             return input_
         m = self._boost(champion)
+        cut = 1 - self.row(champion, 'ManaReduction') * m
+        champion.schedule_tick(champion.tick + ticks_up(self.row(champion, 'MidCombatTrigger')), lambda: champion.fullMana.modify('MultiplyCompound', cut, channel=2))
+        if champion.trait_tier(self.KEY) < 3:
+            return input_
         bonus = self.row(champion, 'DecayingAS') * m
         duration = self.row(champion, 'ASDuration')
         steps = int(round(duration / self.DECAY_PERIOD))
