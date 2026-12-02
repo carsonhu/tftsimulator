@@ -1,7 +1,7 @@
-name: Redeploy the beta (tftsimulator.app/beta)
+name: Redeploy the site (tftsimulator.app)
 
 # This branch is generated (the simulator's source is private). A push here asks main's Pages workflow, which
-# publishes main at the root and this branch under /beta, to run again.
+# publishes this branch at the root (and redirects /beta there), to run again.
 on:
   push:
     branches:
