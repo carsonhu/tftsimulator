@@ -57,13 +57,20 @@ class Timing:
             if t.get(key) is not None:
                 kw[field] = t[key]
                 src[field] = where
-        if t.get('attack_rate_scaling_threshold') == [False]:
+        flags = t.get('attack_rate_scaling_threshold') or []
+        if flags == [False]:
             kw['release_scales_with_period'] = True
             src['release_scales_with_period'] = f'{where} (attack modules without bUseRateScalingThreshold, G19)'
         ts = t.get('attack_play_rate_threshold') or []
         if len(ts) == 1 and ts[0] is not None:
             kw['rate_threshold'] = ts[0]
             src['rate_threshold'] = f'{where} (attack modules PlayRateScalingThreshold, G20)'
+        elif flags and all(flags) and (not any((x is not None for x in ts))) and t.get('attack_len'):
+            chrono = t.get('attack_chrono')
+            unlocks = [s for e, s in ((champion_entry.d.get('chronos') or {}).get(chrono) or {}).get('events') or [] if e == 'Unlock']
+            if unlocks:
+                kw['rate_threshold'] = min(unlocks) / t['attack_len']
+                src['rate_threshold'] = f'{where} ({chrono} first Unlock {min(unlocks)} s / length {t['attack_len']} s: no stored PlayRateScalingThreshold, G24)'
         v = t.get('attack_variants') or []
         if t.get('attack_animations') and v and all((x.get('selector') and (not x.get('other_conditions')) for x in v)):
             kw['variants'] = v
@@ -102,7 +109,7 @@ class Timing:
     def _variant(self, selector, aspd):
         for x in self.variants:
             if x['selector'] == selector and (x.get('min_as') is None or aspd >= x['min_as'] - 1e-09):
-                return (x['launch'], x['length'], x.get('rate_threshold', self.rate_threshold))
+                return (x['launch'], x['length'], x.get('rate_threshold') or self.rate_threshold)
         raise ValueError(f'no attack animation for selector {selector} at AS {aspd}')
 
     def windup_seconds(self, period_ticks, selector=None, aspd=None, crit=0.0):
