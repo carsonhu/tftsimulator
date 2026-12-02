@@ -94,6 +94,7 @@ class BuildChampion(Champion):
     KEY = None
     AREA = False
     SPELL = None
+    HP_NOT_IN_BUILD = False
 
     def __init__(self, level, build=None):
         if not self.KEY:
@@ -102,13 +103,14 @@ class BuildChampion(Champion):
         c = b.champion(self.KEY)
         if level not in (1, 2, 3):
             raise BuildDataError(f'{self.KEY}: star level {level} is not in the extracted data (1-3 only)')
-        if c.d.get('hp') is None or 'HealthMax' not in c.d['stats']:
+        no_hp = c.d.get('hp') is None or 'HealthMax' not in c.d['stats']
+        if no_hp and (not self.HP_NOT_IN_BUILD):
             raise BuildDataError(f'{self.KEY} has no HealthMax in build {b.version}')
         if c.d.get('ad') is None:
             raise BuildDataError(f'{self.KEY} has no AutoAttackDamage row in build {b.version}')
         s = c.d['stats']
         mana_max = s.get('ManaMax', -1)
-        super().__init__(c.name, c.hp[level - 1], c.ad[level - 1], c.mana_start, mana_max, c.attack_speed, s.get('Armor', 0), s.get('MagicResist', 0), 1)
+        super().__init__(c.name, 0 if no_hp else c.hp[level - 1], c.ad[level - 1], c.mana_start, mana_max, c.attack_speed, s.get('Armor', 0), s.get('MagicResist', 0), 1)
         self.level = level
         self.build = b
         self.data = c
@@ -131,7 +133,7 @@ class BuildChampion(Champion):
         self.trait_tiers = {}
         self.spell_crit_sources = 0
         self.default_traits = [name for name in set19buffs.class_buffs if getattr(set19buffs, name).KEY in (c.d.get('trait_keys') or [])]
-        self.sources = {'build': b.version, 'hp': f'HealthMax {s['HealthMax']} x star multiplier', 'ad': 'AutoAttackDamage row', 'mana': 'ManaStarting/Mana, ManaMax', 'attack_speed': 'AttackSpeed', 'armor/mr': 'Armor, MagicResist', 'attack_range': 'AttackRange' if 'AttackRange' in s else 'default 1 (no AttackRange: melee)', 'role': f'role {c.role} effects', 'attack_speed_cap': 'GE_AttackSpeedMax' if cap else 'default 5', 'excess_crit_ratio': 'CT_ExtraCritChanceToCritDamage' if ex is not None else 'default 0.5', 'crit_chance': 'CritChance' if 'CritChance' in s else f'{BASE_CRIT_CHANCE} (owner, 2026-11-17: unchanged in Set 19)', 'crit_damage': 'CritDamage' if 'CritDamage' in s else f'{BASE_CRIT_DAMAGE} (owner, 2026-11-17: unchanged in Set 19)', 'timing': self.timing.source}
+        self.sources = {'build': b.version, 'hp': 'not in the build (HP_NOT_IN_BUILD)' if no_hp else f'HealthMax {s['HealthMax']} x star multiplier', 'ad': 'AutoAttackDamage row', 'mana': 'ManaStarting/Mana, ManaMax', 'attack_speed': 'AttackSpeed', 'armor/mr': 'Armor, MagicResist', 'attack_range': 'AttackRange' if 'AttackRange' in s else 'default 1 (no AttackRange: melee)', 'role': f'role {c.role} effects', 'attack_speed_cap': 'GE_AttackSpeedMax' if cap else 'default 5', 'excess_crit_ratio': 'CT_ExtraCritChanceToCritDamage' if ex is not None else 'default 0.5', 'crit_chance': 'CritChance' if 'CritChance' in s else f'{BASE_CRIT_CHANCE} (owner, 2026-11-17: unchanged in Set 19)', 'crit_damage': 'CritDamage' if 'CritDamage' in s else f'{BASE_CRIT_DAMAGE} (owner, 2026-11-17: unchanged in Set 19)', 'timing': self.timing.source}
 
     def fire_attack(self, opponents, items, moment, paid):
         if self.ranged and (not self.timing.proj_speed):

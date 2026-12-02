@@ -8,8 +8,8 @@ from champion import Champion
 from stats import Attack, AttributeBased, Stat
 from items.debuffs import apply_shred
 from traits.classical import captivate
-from events import CRIT, IS_ATTACK, ON_HIT, ON_SPELL, ONHIT_AFTER, ONHIT_PRE, TRAIT, UNIT, CombatEvent, damage_tags
-from timing import HEX_UNITS, TPS, Timing, projectile_ticks, ticks_up
+from events import CRIT, IS_ATTACK, LAUNCH, ON_HIT, ON_SPELL, ONHIT_AFTER, ONHIT_PRE, TRAIT, UNIT, CombatEvent, damage_tags
+from timing import HEX_UNITS, TPS, Timing, projectile_ticks, ticks, ticks_up
 
 class Neeko(BuildChampion):
     KEY = 'DA_Neeko19'
@@ -2763,8 +2763,143 @@ class Zeri(BuildChampion):
 
     def _bat_arrives(self):
         self.bonus_ad.modify('+', self.row('UniqueTraitADSteal'))
-champ_list = ['Neeko', 'Varus', 'Draven', 'Kaisa', 'Yunara', 'Ziggs', 'Senna', 'Ezreal', 'Lux', 'Gnar', 'Malzahar', 'Samira', 'Karthus', 'OlafHeroAugment', 'Ashe', 'Viego', 'Kayle', 'Lucian', 'RenataGlasc', 'Zoe', 'Bard', 'Syndra', 'Briar', 'Xayah', 'Katarina', 'Kayn', 'Qiyana', 'Seraphine', 'SeraphineRisingStar', 'SeraphineSuperstar', 'Yuumi', 'Yone', 'Tristana', 'Mel', 'Jinx', 'Ahri', 'Jhin', 'Vladimir', 'Alune', 'Yasuo', 'Vayne', 'Aphelios', 'Aurora', 'Jax', 'Vi', 'TwistedFate', 'MissFortune', 'Zeri']
-planned_champs = {'AnnieHeroAugment': 'DA_Annie19_HeroAugment_Override', 'Evelynn': 'DA_Evelynn19', 'AkaliKDA': 'DA_AkaliKDA19', 'AkaliTrueDamage': 'DA_Akali_TrueDamage19', 'Gwen': 'DA_Gwen19', 'Mordekaiser': 'DA_Mordekaiser19', 'Taliyah': 'DA_Taliyah19', 'Teemo': 'DA_Teemo19', 'BaronNashor': 'DA_BaronNashor19', 'Smeech': 'DA_Smeech19', 'Sona': 'DA_Sona19'}
+
+class Sona(BuildChampion):
+    KEY = 'DA_Sona19'
+    SPELL = 'GA_Sona19_Spell'
+    MODE = 'No band'
+    AREA = True
+    HP_NOT_IN_BUILD = True
+    PORTRAIT = 'Sona'
+    PULSE, CAST = ('CD_Sona19_PassivePulse', 'CD_Sona19_Spell')
+    MISSILE_FLIGHT = 0.7495
+    WAVE_SPAWN, WAVE_SPEED = (1.3026, 2000.0)
+
+    def __init__(self, level, build=None):
+        super().__init__(level, build)
+        self.damage_pulse_at = self.chrono_event(self.PULSE, 'DamagePulse')
+        self.split_at = self.chrono_event(self.CAST, 'CalculateWaveSplit')
+        self.unlock_at = self.chrono_event(self.CAST, 'Unlock')
+        self.cadence = ticks(self.row('PassiveCadence'))
+        k = self.row('StatConversionMult')
+        self.ap.modify('+', AttributeBased(self.bonus_ad, k, pre=-1.0), channel=1, key='sona_ad')
+        self.ap.modify('+', AttributeBased(self.aspd, k, pre=-self.base_aspd), channel=2, key='sona_as')
+        self.pulse_run = 0
+        self.pulses = 0
+
+    def _form_stats(self):
+        pass
+
+    def _attack_phase(self, opponents, items, time):
+        return
+
+    def prepare_timing(self):
+        super().prepare_timing()
+        self._form_stats()
+        self._start_pulses(self.tick)
+
+    def _start_pulses(self, at):
+        self.pulse_run += 1
+        run = self.pulse_run
+        self.schedule_tick(at + 1, lambda: self._pulse(run))
+
+        def timer(t):
+            if self.pulse_run == run:
+                self._pulse(run)
+                self.schedule_tick(t + self.cadence, lambda: timer(t + self.cadence))
+        self.schedule_tick(at + self.cadence, lambda: timer(at + self.cadence))
+
+    def _pulse(self, run):
+        if self.pulse_run != run:
+            return
+        self.pulses += 1
+        self.emit(LAUNCH, CombatEvent(self, time=self.tick / TPS), self.items)
+        self.schedule_tick(self.tick + ticks_up(self.damage_pulse_at), self._damage_pulse)
+
+    def pulse_mana(self):
+        return self.row('ManaPerPassiveTick') + self.manaPerAttack.stat
+
+    def _damage_pulse(self):
+        self.addMana(self.pulse_mana())
+        self.fire_attack(self.opponents, self.items, 'release', True)
+
+    def pulse_targets(self):
+        n = int(self.row('PassiveNumEnemies'))
+        near = self.nearest(n)
+        return [near[i % len(near)] for i in range(n)] if near else []
+
+    def pulse_damage(self, level, AD, AP):
+        return self.row('PassiveDamage', star=level) * AP
+
+    def fire_attack(self, opponents, items, moment, paid):
+        flight = ticks_up(self.MISSILE_FLIGHT)
+        for d in self.pulse_targets():
+            self.fly(self.tick, flight, d, lambda d=d: self._missile_lands(d), name='pulse')
+
+    def _missile_lands(self, target):
+        now = self.tick / TPS
+        dmg = self.pulse_damage(self.level, self.bonus_ad.stat, self.ap.stat)
+        crit_dmg = dmg * self.critDamage() if self.canSpellCrit else dmg
+        amp = self.dmgMultiplier.stat * self.extraDmgMultiplier.stat
+        tags = damage_tags('magical', UNIT, ON_HIT, ON_SPELL)
+        self.emit(ONHIT_PRE, CombatEvent(self, target, dtype='magical', tags=tags, time=now), self.items)
+        self.doDamage(target, self.items, self.crit.stat if self.canSpellCrit else 0, crit_dmg * amp, dmg * amp, 'magical', now, tags=tags)
+        self.emit(ONHIT_AFTER, CombatEvent(self, target, tags=tags, time=now), self.items)
+
+    def wave_damage(self, level, AD, AP):
+        return self.row('ActiveDamage', star=level) * AP
+
+    def performAbility(self, opponents, items, time):
+        self.pulse_run += 1
+        self.simulateLaunch(items)
+        start = self.tick
+        sx, sy = layout.world(self.hex)
+
+        def hit(d, share):
+            self.multiTargetSpell([d], self.items, self.tick / TPS, 1, lambda level, AD, AP: share, 'magical')
+
+        def wave():
+            enemies = layout.in_play(self.opponents)
+            if not enemies:
+                return
+            share = self.wave_damage(self.level, self.bonus_ad.stat, self.ap.stat) / len(enemies)
+            for d in enemies:
+                x, y = layout.world(d.hex)
+                at = ticks_up(self.WAVE_SPAWN + math.hypot(x - sx, y - sy) / self.WAVE_SPEED)
+                self.schedule_tick(start + at, lambda d=d: hit(d, share))
+        self.schedule_tick(start + ticks_up(self.split_at), wave)
+        self.schedule_tick(start + ticks_up(self.unlock_at), lambda: self._start_pulses(self.tick))
+
+class SonaKDA(Sona):
+    KEY = 'DA_Sona19_KDA'
+    MODE = 'K/DA'
+    display_name = 'Sona (K/DA)'
+
+class SonaHeartsteel(Sona):
+    KEY = 'DA_Sona19_Heartsteel'
+    MODE = 'Heartsteel'
+    display_name = 'Sona (Heartsteel)'
+
+    def _form_stats(self):
+        if getattr(self, 'heartsteel_bias', False):
+            self.manaRegen.modify('+', self.row('HeartsteelManaRegen'))
+
+class SonaPentakill(Sona):
+    KEY = 'DA_Sona19_Pentakill'
+    MODE = 'Pentakill'
+    display_name = 'Sona (Pentakill)'
+
+class SonaTrueDamage(Sona):
+    KEY = 'DA_Sona19_TrueDamage'
+    MODE = 'True Damage'
+    display_name = 'Sona (True Damage)'
+
+class SonaIonicSpark(Sona):
+    KEY = 'DA_Sona19_IonicSpark'
+    MODE = 'Ionic Spark'
+    display_name = 'Sona (Ionic Spark)'
+champ_list = ['Neeko', 'Varus', 'Draven', 'Kaisa', 'Yunara', 'Ziggs', 'Senna', 'Ezreal', 'Lux', 'Gnar', 'Malzahar', 'Samira', 'Karthus', 'OlafHeroAugment', 'Ashe', 'Viego', 'Kayle', 'Lucian', 'RenataGlasc', 'Zoe', 'Bard', 'Syndra', 'Briar', 'Xayah', 'Katarina', 'Kayn', 'Qiyana', 'Seraphine', 'SeraphineRisingStar', 'SeraphineSuperstar', 'Yuumi', 'Yone', 'Tristana', 'Mel', 'Jinx', 'Ahri', 'Jhin', 'Vladimir', 'Alune', 'Yasuo', 'Vayne', 'Aphelios', 'Aurora', 'Jax', 'Vi', 'TwistedFate', 'MissFortune', 'Zeri', 'Sona', 'SonaKDA', 'SonaHeartsteel', 'SonaPentakill', 'SonaTrueDamage', 'SonaIonicSpark']
+planned_champs = {'AnnieHeroAugment': 'DA_Annie19_HeroAugment_Override', 'Evelynn': 'DA_Evelynn19', 'AkaliKDA': 'DA_AkaliKDA19', 'AkaliTrueDamage': 'DA_Akali_TrueDamage19', 'Gwen': 'DA_Gwen19', 'Mordekaiser': 'DA_Mordekaiser19', 'Taliyah': 'DA_Taliyah19', 'Teemo': 'DA_Teemo19', 'BaronNashor': 'DA_BaronNashor19', 'Smeech': 'DA_Smeech19'}
 planned_labels = {'AnnieHeroAugment': 'Annie (Hero)', 'AkaliKDA': 'Akali (K/DA)', 'AkaliTrueDamage': 'Akali (True Damage)'}
 
 class TrainingDummy(Champion):

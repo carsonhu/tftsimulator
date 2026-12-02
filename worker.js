@@ -70,6 +70,8 @@ const PY_FILES = [
   "traits/gu_feng.py",
   "traits/manager.py",
   "traits/edm.py",
+  "traits/collab.py",
+  "traits/collab_lineups.py",
   "augments/__init__.py",
   "augments/base.py",
   "augments/combat.py",

@@ -557,7 +557,7 @@ def _panel(attr, kind='flat'):
 
 def get_champ_info(cfg):
     fresh = _champion_class(cfg)(int(cfg['level']), build=_build(cfg))
-    info = {'defaultTraits': {'classNames': list(fresh.default_traits), 'displayNames': buff_display_names(fresh.default_traits)}}
+    info = {'defaultTraits': {'classNames': list(fresh.default_traits), 'displayNames': buff_display_names(fresh.default_traits)}, 'optionalTraits': [name for name in set19buffs.class_buffs if name not in fresh.default_traits and getattr(set19buffs, name).possible_member(fresh.KEY)]}
     champ = _build_champion(cfg)
     Simulator().itemStats(champ.items, champ)
     info['stats'] = {'atk': _panel(champ.atk), 'bonusAd': _panel(champ.bonus_ad, 'multiplier'), 'ap': _panel(champ.ap, 'multiplier'), 'dmgAmp': _panel(champ.dmgMultiplier), 'curMana': champ.curMana, 'fullMana': champ.fullMana.stat, 'manaRegen': _panel(champ.manaRegen), 'castTime': 0.0 if champ.timing.cast_keeps_rhythm else champ.cast_time() if hasattr(champ, 'cast_time') else champ.timing.cast_lock, 'aspd': _panel(champ.aspd, 'aspd'), 'crit': _panel(champ.crit), 'critDmg': _panel(champ.critDmg), 'excessCritRatio': champ.excess_crit_ratio, 'manaPerAttack': _panel(champ.manaPerAttack), 'role': champ.role.name if champ.role else None, 'build': champ.build.version if getattr(champ, 'build', None) else None, 'canSpellCrit': bool(champ.canSpellCrit), 'notes': champ.notes}

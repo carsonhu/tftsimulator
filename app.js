@@ -107,6 +107,7 @@ const state = {
   // their other breakpoints too, same as any hand-picked buff.
   teamBuffs: new Map(),
   ownTraits: new Set(), // the champion's own traits (selectChampion): never removed from the buff bar, only set to 0
+  optionalTraits: new Set(), // traits it holds only in some games (Collab's line-ups): offered in + Add
   slice: "Craftable",
   // The Hit panel (sim_entry.run_hits): attack or cast (null: the champion's first), Archangel's seconds (AP list)
   hit: { mode: null, seconds: 10, radiant: false, explained: null }, // Archangel's at 10 s by default (owner)
@@ -172,8 +173,15 @@ function cfgForSlice(sliceName) {
 async function init() {
   // Loaded alongside the catalog rather than before it: a missing or stale
   // index just means no icons, never a page that fails to start.
-  loadIcons();
+  const icons = loadIcons();
   state.catalog = await rpc("catalog");
+  // A form with no portrait of its own (Sona's bands) wears its base champion's (owner, 2026-12-01); Seraphine's
+  // forms have their own.
+  icons.then(() => {
+    for (const c of state.catalog.champions)
+      if (c.variantOf && !state.icons.has(c.name) && state.icons.has(c.variantOf))
+        state.icons.set(c.name, state.icons.get(c.variantOf));
+  });
   DPS_WINDOWS = state.catalog.dpsWindows;
   HEADLINE = state.catalog.headline;
   state.buffMeta = new Map(state.catalog.buffs.map((b) => [b.cls, b]));
@@ -873,12 +881,14 @@ function itemGroups() {
 function buffGroups() {
   const groups = { Trait: { label: "Traits", entries: [] }, Augment: { label: "Augments", entries: [] } };
   // A trait is offered to the champion's own members, or to anyone through its emblem: a trait with no emblem
-  // does nothing for a non-member here (its team-wide half is the Team Traits panel's) (owner, 2026-11-20).
+  // does nothing for a non-member here (its team-wide half is the Team Traits panel's) (owner, 2026-11-20); and to a
+  // champion that holds it in some games (Collab's line-ups, owner 2026-12-01).
   const emblemTraits = new Set(state.catalog.sidebarItems.map((i) => i.trait).filter(Boolean));
   for (const b of state.catalog.buffs) {
     const group = groups[b.kind];
     if (!group) continue;
-    if (b.kind === "Trait" && !state.ownTraits.has(b.cls) && !emblemTraits.has(b.cls)) continue;
+    if (b.kind === "Trait" && !state.ownTraits.has(b.cls) && !emblemTraits.has(b.cls)
+      && !state.optionalTraits.has(b.cls)) continue;
     const onLevel = b.levels.find((l) => l > 0) ?? b.levels[0];
     group.entries.push({
       value: b.cls,
@@ -1382,7 +1392,21 @@ async function selectChampion(name, { keepLevel, keepConfig = false }) {
   // rows: + Add opens the picker. Skipped when only the star level moved --
   // see the level handler.
   // the champion's own traits: x in the buff bar sets one to 0 rather than removing it
+  const previousOwn = state.ownTraits;
   state.ownTraits = new Set(info.defaultTraits.classNames);
+  state.optionalTraits = new Set(info.optionalTraits || []);
+  if (keepConfig) {
+    // a form switch keeps the setup, but a form with its own trait swaps it (Sona's bands, owner 2026-12-01): the
+    // previous form's own traits leave the bar, the new form's join it; shared ones (Seraphine's) stay as set
+    const gone = [...previousOwn].filter((c) => !state.ownTraits.has(c));
+    const added = info.defaultTraits.classNames.filter((c) => !previousOwn.has(c) && state.buffMeta.has(c)
+      && !state.cfg.buffs.some((b) => b[0] === c));
+    if (gone.length || added.length) {
+      state.cfg.buffs = state.cfg.buffs.filter((b) => !gone.includes(b[0])).concat(added.map(defaultBuffTuple));
+      renderBuffRows();
+      ensureDefaultTeamTraits(); // a band trait leaving her bar returns to Team Traits (Heartsteel)
+    }
+  }
   if (!keepConfig) {
     const defaults = info.defaultTraits.classNames.filter((c) => state.buffMeta.has(c));
     state.cfg.buffs = defaults.map(defaultBuffTuple);

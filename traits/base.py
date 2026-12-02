@@ -66,6 +66,10 @@ class BuildTrait(Buff):
         return input_
 
     @classmethod
+    def possible_member(cls, champion_key):
+        return False
+
+    @classmethod
     def team_tiers(cls, build, stats_at, text=''):
         out = []
         for tier, threshold in enumerate(sorted(set(build.trait(cls.KEY).thresholds)), start=1):
