@@ -9,6 +9,15 @@
       href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚔️</text></svg>"
     />
     <link rel="stylesheet" href="style.css" />
+    <!-- The simulator's worker starts here, while the page is still parsing: its Python runtime download is the
+         longest wait of a first visit, and app.js (deferred, after Plotly has downloaded and run) used to start it
+         ~1.2 s later. Messages it sends before app.js takes over are kept and replayed there. -->
+    <script>
+      window.simWorker = new Worker("worker.js");
+      window.simWorkerEarly = [];
+      simWorker.onmessage = (event) => simWorkerEarly.push(["message", event]);
+      simWorker.onerror = (event) => simWorkerEarly.push(["error", event]);
+    </script>
     <!-- Pinned to the plotly.js that plotly.py 6.9.0 bundles, so charts here
          render identically to the stlite build. jsdelivr versioned
          URLs are immutable-cached for a year, unlike anything served from

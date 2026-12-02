@@ -79,9 +79,9 @@ const PY_FILES = [
 
 async function boot() {
   const t0 = performance.now();
-  // Runtime download and source fetches overlap; the sources are ~300 KB
-  // total so the runtime dominates.
-  const [pyodide, sources] = await Promise.all([
+  // Runtime download, source fetches and the newest build overlap; the
+  // runtime dominates. The build (~0.8 MB) used to wait for the runtime.
+  const [pyodide, sources, builds] = await Promise.all([
     loadPyodide({ indexURL: PYODIDE_BASE }),
     Promise.all(
       // "no-cache" means revalidate, not bypass: the browser still keeps the
@@ -102,6 +102,7 @@ async function boot() {
         return [path, await resp.text()];
       })
     ),
+    fetchNewestBuild(),
   ]);
 
   for (const [path, text] of sources) {
@@ -115,13 +116,15 @@ async function boot() {
   // request names it (ensureBuild). A build file never changes once written
   // (snapshots are immutable), so each is fetched at most once per page.
   pyodide.FS.mkdirTree("/app/builds");
-  buildIndex = await fetchText("builds/index.json");
+  buildIndex = builds.index;
   pyodide.FS.writeFile("/app/builds/index.json", buildIndex);
   buildFiles = new Map(
     JSON.parse(buildIndex).builds.map((b) => [b.version, b.file])
   );
-  const newest = JSON.parse(buildIndex).builds[0];
-  if (newest) await loadBuild(pyodide, newest.version);
+  if (builds.newest) {
+    pyodide.FS.writeFile("/app/builds/" + builds.newest.file, builds.text);
+    loadedBuilds.add(builds.newest.version);
+  }
 
   pyodide.runPython('import sys; sys.path.insert(0, "/app")');
   const entry = pyodide.pyimport("sim_entry");
@@ -130,6 +133,13 @@ async function boot() {
 }
 
 let buildIndex = null;
+
+// builds/index.json and the newest build's text, fetched while the runtime downloads (boot writes them once it can).
+async function fetchNewestBuild() {
+  const index = await fetchText("builds/index.json");
+  const newest = JSON.parse(index).builds[0] || null;
+  return { index, newest, text: newest ? await fetchText("builds/" + newest.file) : null };
+}
 let buildFiles = new Map(); // version -> file name in builds/
 const loadedBuilds = new Set();
 

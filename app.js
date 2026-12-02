@@ -10,7 +10,8 @@
 // Worker RPC
 // ---------------------------------------------------------------------------
 
-const worker = new Worker("worker.js");
+// Started by index.html's head script, so its runtime download overlaps Plotly's (a page without it starts its own).
+const worker = window.simWorker || new Worker("worker.js");
 const pending = new Map();
 let nextRpcId = 1;
 let bootMs = null;
@@ -44,6 +45,7 @@ worker.onmessage = (event) => {
 worker.onerror = (event) => {
   showBootError(event.message || "worker error");
 };
+
 
 function showBootError(text) {
   const boot = document.getElementById("boot-status");
@@ -3211,3 +3213,11 @@ function placePlayhead() {
   label.style.top = top + "px";
   label.style.left = left + "px";
 }
+
+// Last, once every declaration above exists (init reads them): whatever the worker said before this script ran
+// (index.html's head script kept it), in order.
+for (const [kind, event] of window.simWorkerEarly || []) {
+  if (kind === "message") worker.onmessage(event);
+  else worker.onerror(event);
+}
+window.simWorkerEarly = null;
