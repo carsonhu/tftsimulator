@@ -1,21 +1,14 @@
 name: Deploy the static site to GitHub Pages
 
-# Publishes the whole repo as a static site so index.html (repo root) can
-# fetch its sibling .py files (champion.py, sim_entry.py, ...) by relative URL
-# at runtime. index.html is the plain HTML/JS build that runs the simulator
-# under bare Pyodide; stlite.html is the previous Streamlit-in-the-browser
-# build, kept for the pages the new one does not cover yet.
+# Publishes branch set19 (the Set 19 simulator, generated from a private source repository) as the whole site at
+# tftsimulator.app. Every path its page loads is relative, so it runs from any folder.
 #
-# A repo has one Pages site and each deploy replaces all of it, so this one
-# build publishes both sites: main (set 18, live) at the root and branch
-# set19 under /beta (tftsimulator.app/beta). Every path set19's page loads is
-# relative, so it runs from the subfolder unchanged. A push to set19 runs
-# set19's beta-deploy.yml, which dispatches this workflow on main, so the
-# deploy always runs from main.
+# Set 19 replaced Set 18 at the root on 2026-12-02 (owner: Set 18 goes offline; main's own files are no longer
+# published, git history keeps them). Set 19 was the beta at /beta until then: /beta now redirects to the root so
+# old links keep working.
 #
-# This is the only deployment target. The droplet and Ploomber Cloud
-# workflows that used to sit beside it are gone; git history has them if a
-# server is ever wanted again.
+# A repo has one Pages site and each deploy replaces all of it. A push to set19 runs set19's beta-deploy.yml, which
+# dispatches this workflow on main, so the deploy always runs from main.
 on:
   push:
     branches:
@@ -35,20 +28,35 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout main (the live site, served at /)
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          path: site
-
-      - name: Checkout set19 (the beta, served at /beta)
+      - name: Checkout set19 (the site, served at /)
         uses: actions/checkout@v4
         with:
           ref: set19
-          path: site/beta
+          path: site
 
-      - name: Drop the beta's repo files
-        run: rm -rf site/beta/.git site/beta/.github
+      - name: Drop the repo files
+        run: rm -rf site/.git site/.github site/README.md
+
+      - name: Redirect the old beta address (/beta) to the root
+        run: |
+          mkdir -p site/beta
+          cat > site/beta/index.html <<'EOF'
+          <!doctype html>
+          <html lang="en">
+            <head>
+              <meta charset="utf-8" />
+              <title>Moved to tftsimulator.app</title>
+              <link rel="canonical" href="https://tftsimulator.app/" />
+              <meta http-equiv="refresh" content="0; url=../" />
+              <script>
+                location.replace("../" + location.search + location.hash);
+              </script>
+            </head>
+            <body>
+              <p>The Set 19 simulator is now at <a href="../">tftsimulator.app</a>.</p>
+            </body>
+          </html>
+          EOF
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

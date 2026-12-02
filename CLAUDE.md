@@ -2,7 +2,9 @@
 
 A TFT (Teamfight Tactics) set 18 damage simulator: pick a champion, items,
 traits and augments, simulate a 30s fight against dummies, and compare the
-marginal DPS of one more item/buff. Live at <https://tftsimulator.app/>.
+marginal DPS of one more item/buff. It was live at <https://tftsimulator.app/>
+until 2026-12-02, when the Set 19 simulator (branch `set19`) replaced it there;
+Set 18 is no longer published.
 
 ## Where you are
 
@@ -15,7 +17,9 @@ marginal DPS of one more item/buff. Live at <https://tftsimulator.app/>.
   `conftest.py` and `pytest.ini` (`--import-mode=importlib`) handle this for
   pytest.
 - **Pushing to `main` deploys.** `.github/workflows/stlite-pages.yml`
-  publishes the whole repo to GitHub Pages, so only push when the user asks.
+  publishes branch `set19` to GitHub Pages (tftsimulator.app; `/beta`
+  redirects to the root), so only push when the user asks. `main`'s own
+  files are not published any more.
 - Files are CRLF. Edit tool calls keep that. A Python `read()`/`write()`
   round trip turns the whole file into a diff, so pass `newline=''` or
   avoid that route.

@@ -1,6 +1,7 @@
-https://tftsimulator.app/
+https://tftsimulator.app/ now serves the Set 19 simulator (branch `set19`). This
+branch is the Set 18 simulator, which is no longer published (2026-12-02).
 
-The site is a static page: it runs this repo's simulator directly in the
+The site was a static page: it runs this repo's simulator directly in the
 browser under Pyodide, with no packages to install on load. `stlite.html` is
 the previous Streamlit-in-the-browser build, kept for the pages the static one
 does not cover yet (Mana Generation). Both fetch the same `.py` files from this
