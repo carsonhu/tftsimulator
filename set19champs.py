@@ -73,6 +73,8 @@ class Varus(BuildChampion):
 
 class Draven(BuildChampion):
     KEY = 'DA_Draven19'
+    AREA = True
+    TARGETS_DEFAULT = TARGETS_MIN = TARGETS_MAX = 3
     CAST = 'CD_Draven19_Spell'
     BOUNCE = 'CD_Draven19_Spell_Trickshot'
     VORTEX_TICK = 0.5
@@ -110,6 +112,8 @@ class Draven(BuildChampion):
 
 class Kaisa(BuildChampion):
     KEY = 'DA_Kaisa19'
+    AREA = True
+    TARGETS_DEFAULT = TARGETS_MIN = TARGETS_MAX = 3
     HIT_MODES = ('attack',)
 
     def hit_attack_cycle(self):
@@ -353,6 +357,8 @@ class Lux(BuildChampion):
 
 class Gnar(BuildChampion):
     KEY = 'DA_Gnar19'
+    AREA = True
+    TARGETS_DEFAULT = TARGETS_MIN = TARGETS_MAX = 3
     HIT_MODES = ('attack', 'rock')
 
     def hit_rock(self):
@@ -448,6 +454,8 @@ class Malzahar(BuildChampion):
 
 class Samira(BuildChampion):
     KEY = 'DA_Samira19'
+    AREA = True
+    TARGETS_DEFAULT = TARGETS_MIN = TARGETS_MAX = 3
     CAST = 'CD_Samira19_CastAnim'
     BULLETS = ('CD_Samira19_Mis1', 'CD_Samira19_Mis2')
     BOUNCE = 'CD_Samira19_MisBounce'
@@ -1349,6 +1357,7 @@ class Seraphine(BuildChampion):
 class Yuumi(BuildChampion):
     KEY = 'DA_Yuumi19'
     AREA = True
+    TARGETS_DEFAULT = TARGETS_MIN = TARGETS_MAX = 5
     STACKING = 'Flat MR Shred'
     MR_SHRED = 'Yuumi.MRShred'
     CAST = 'CD_Yuumi19_CastAnimRight'
@@ -1430,6 +1439,7 @@ class Yone(BuildChampion):
     KEY = 'DA_Yone19'
     HIT_ITEMS = 'both'
     AREA = True
+    TARGETS_DEFAULT = TARGETS_MIN = TARGETS_MAX = 3
     CAST, PART2, MISSILE = ('CD_Yone19_CastAnim', 'CD_Yone19_CastAnim_Part2', 'CD_Yone19_SpellMissile')
     TIME_BETWEEN_SLASHES, SPEED_UP_WITH_AS, MAX_SPEED_UP = (0.085, 0.5, 2.0)
     SLASHES_PER_LAUNCH = 3
@@ -1518,6 +1528,7 @@ class Yone(BuildChampion):
 class Tristana(BuildChampion):
     KEY = 'DA_Tristana19'
     AREA = True
+    TARGETS_DEFAULT = TARGETS_MIN = TARGETS_MAX = 3
     PART1, SHOT = ('CD_Tristana19_CastAnim_Part1', 'CD_Tristana19_CastAnim_FinalShot')
     SHOT_RATES = (1.25, 1.25, 1.0)
 
@@ -1559,6 +1570,7 @@ class Tristana(BuildChampion):
 class Mel(BuildChampion):
     KEY = 'DA_Mel19'
     AREA = True
+    TARGETS_DEFAULT = TARGETS_MIN = TARGETS_MAX = 3
     STACKING = 'Blues stacks'
     BLUES = 'Mel.Blues'
     CAST, OUT, MISSILE = ('CD_Mel19_CastAnim', 'CD_Mel19_CastAnimOut', 'CD_Mel19_SpellMissile')
@@ -1615,6 +1627,7 @@ class Jinx(BuildChampion):
     def hit_per(self):
         return self.num_missiles()
     AREA = True
+    TARGETS_DEFAULT = TARGETS_MIN = TARGETS_MAX = 3
     CAST, MISSILE = ('CD_Jinx19_Spell_FixedTime', 'CD_Jinx19_Missile_new')
     FIRE_OVER_TIME = 1.2
 
@@ -1670,6 +1683,7 @@ class Jinx(BuildChampion):
 class Ahri(BuildChampion):
     KEY = 'DA_Ahri19'
     AREA = True
+    TARGETS_DEFAULT = TARGETS_MIN = TARGETS_MAX = 2
     BASIC, POSE, EMPOWERED = ('CD_19_Ahri_CastAnim_Basic', 'CD_19_Ahri_SpiritRushActivationPose', 'CD_19_Ahri_CastAnim_Empowered')
     FOX = 'CD_Ahri19_FoxFireAtTarget'
     SPREAD = 'CD_Ahri19_EmpowedSpell_SpreadMissile'
@@ -1972,6 +1986,7 @@ class Vladimir(BuildChampion):
 class Alune(BuildChampion):
     KEY = 'DA_Alune19'
     AREA = True
+    TARGETS_DEFAULT = TARGETS_MIN = TARGETS_MAX = 3
     CAST, MISSILE = ('CD_Alune19_CastAnim', 'CD_Alune19_Heartsteel_SpellMissile')
     TIME_BETWEEN_MISSILES = 0.04
 
@@ -2088,6 +2103,8 @@ class Yasuo(BuildChampion):
 
 class Vayne(BuildChampion):
     KEY = 'DA_Vayne19'
+    AREA = True
+    TARGETS_DEFAULT = TARGETS_MIN = TARGETS_MAX = 3
     HIT_EMPOWERED = 'empowered_left'
     ATTACK = 'CD_Vayne19_Attack'
     BOLT, BOUNCE = ('CD_Vayne19_EmpoweredMis', 'CD_Vayne19_EmpoweredMisTrickshot')
@@ -2599,7 +2616,7 @@ class TwistedFate(BuildChampion):
     KEY = 'DA_TwistedFate19'
     SPELL = 'GA_TwistedFate19_Spell'
     AREA = True
-    TARGETS_DEFAULT = 3
+    TARGETS_DEFAULT = TARGETS_MIN = TARGETS_MAX = 3
     CARD = 'CD_TwistedFate19_CardProjectile'
     THROWS = 5
     CARDS = 3
@@ -2769,6 +2786,7 @@ class Sona(BuildChampion):
     SPELL = 'GA_Sona19_Spell'
     MODE = 'No band'
     AREA = True
+    TARGETS_DEFAULT = TARGETS_MIN = TARGETS_MAX = 8
     HP_NOT_IN_BUILD = True
     HIT_ITEMS_EXTRA = ('GuinsoosRageblade',)
     HIT_SECONDS_STEP = 1

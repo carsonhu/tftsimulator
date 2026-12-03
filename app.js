@@ -1343,7 +1343,8 @@ async function selectChampion(name, { keepLevel, keepConfig = false }) {
   state.cfg.champ = name;
   if ($("champ").value !== name) $("champ").value = name;  // the bar shows what runs (boot picks a default)
   renderChampPick();
-  $("targetsRow").hidden = !meta.area;
+  // hidden too when the count is fixed (Yone: always his target and the 2 near it): a choice that changes nothing
+  $("targetsRow").hidden = !meta.area || meta.targetsMin === meta.targetsMax;
   $("stackingRow").hidden = !meta.stacking;
   // each champion's own title (Mel: Blues stacks, Xayah: Flat Armor Reduction, Yuumi: Flat MR Shred; owner, 2026-11-30)
   if (meta.stacking) {
