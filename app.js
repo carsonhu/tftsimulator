@@ -2456,7 +2456,7 @@ function renderResults() {
   // The ratio is named for what it is (this row's DPS over NoItem's, in that window), not "Extra DPS": it is not in
   // DPS units, and 1.93 means 93% more. Each header's hover says what the column holds.
   const ratioCol = (w) => ({
-    label: "DPS ÷ Base (" + w.label + ")",
+    label: "÷ Base " + w.label, // short, as "DPS 10–20 s" beside it: the hover says what it divides (owner, 2026-12-02)
     title: `This row's DPS divided by the base setup's (the NoItem row: nothing added), averaged over fights ending ${w.label} (1.50 = 50% more damage)`,
     get: (row) => row.ratio[w.key],
   });
@@ -2650,8 +2650,8 @@ function rowAddPlan(row) {
 
 // A row whose result hangs on a number of its own reads "Hold the Line ([7] units)", the number a box: typing in it
 // reruns the slice with that number for that row (cfg.rowInputs; sim_entry._row_input) (owner, 2026-11-19).
-// An Emblem row's trait parameter beside its level (owner, 2026-11-20): a dropdown for a named choice ("Mix: All AD",
-// "Gift: 1st"), a number box for a count ("[5] active traits"). Changing it reruns the slice (cfg.rowParams).
+// An Emblem row's trait parameter beside its level (owner, 2026-11-20): a dropdown for a named choice ("All AD",
+// "1st (0 s)"), a number box for a count ("[5] active traits"). Changing it reruns the slice (cfg.rowParams).
 function emblemParamControl(row) {
   const p = row.input.param;
   const keep = (el) => {
@@ -2668,7 +2668,9 @@ function emblemParamControl(row) {
     pick.className = "row-input row-select";
     pick.title = p.title;
     pick.setAttribute("aria-label", `${row.input.name}: ${p.title}`);
-    p.options.forEach((label, i) => pick.add(new Option(`${p.title}: ${label}`, String(i), false, i === p.value)));
+    // the choice alone ("All AD", not "Mix: All AD"): the prefix widened the name column past the table (owner, 2026-12-02);
+    // the dropdown's hover and label still name it
+    p.options.forEach((label, i) => pick.add(new Option(label, String(i), false, i === p.value)));
     pick.onchange = () => set(Number(pick.value));
     return pick;
   }

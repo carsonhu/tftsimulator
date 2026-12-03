@@ -68,7 +68,10 @@ def _emblem_trait(item, cfg, typed, champ=None):
         own = (cfg.get('rowParams') or {}).get(type(item).__name__)
         if isinstance(own, (int, float)) and extra.get('Min', 0) <= own <= extra.get('Max', own):
             params = int(own)
-    return cls(int(level), params)
+    trait = cls(int(level), params)
+    if extra.get('FromTier') and _build(cfg).trait(cls.KEY).tier_of(int(level)) < extra['FromTier']:
+        trait.param_hidden = True
+    return trait
 
 def _emblem_param_default(cls, extra, champ):
     if cls.__name__ == 'Illbeats' and champ is not None:
@@ -78,7 +81,7 @@ def _emblem_param_default(cls, extra, champ):
 
 def _emblem_param_input(trait):
     extra = trait.extraParameters() if hasattr(trait, 'extraParameters') else None
-    if not isinstance(extra, dict) or extra.get('Flags'):
+    if not isinstance(extra, dict) or extra.get('Flags') or getattr(trait, 'param_hidden', False):
         return None
     if not extra.get('Options') and extra.get('Min') == 0 and (extra.get('Max') == 1):
         return None
@@ -184,7 +187,7 @@ def get_catalog():
         levels = list(cls.levels)
         scales = True if options else _team_level_matters(cls)
         team_buffs.append({'cls': cls_name, 'name': getattr(cls, 'display_name', cls_name), 'levels': levels, 'paramTitle': extra.get('Title'), 'options': list(options) if options else None, 'flags': list(flags[:extra.get('TeamFlags', len(flags))]) if flags else None, 'number': number, 'paramDefault': extra.get('Default', 0), 'scales': scales, 'onLevel': next((l for l in levels if l > 0), 0)})
-    return {'champions': champions, 'plannedChampions': planned, 'defaultChampion': default_champion, 'sidebarItems': item_group(all_items), 'buffs': buffs, 'teamBuffs': team_buffs, 'slices': ['Craftable', 'Artifact', 'Radiant', 'Emblem', 'Trait', 'Team Traits', 'Augment/Buff', 'Takedowns'], 'builds': [_build_option(b) for b in list_builds()], 'defaults': {'enemy': {'hp': 1800, 'armor': 100, 'mr': 100}, 'stacking': {'modes': list(stacking.MODES), 'default': stacking.NONE}, 'stages': ['2-1', '3-1', '4-1', '5-1', '6-1'], 'stageDefault': '4-1', 'frameRates': [30], 'duration': 30, 'numItems': 3, 'numBuffs': {'min': 1, 'max': 10, 'default': 2}, 'layout': {'targets': TARGETS, 'max': MAX_TARGETS}, 'traceSeconds': list(TRACE_SECONDS)}, 'dpsWindows': [{'key': _window_key(w), 'label': f'{w[0]}–{w[1]} s'} for w in DPS_WINDOWS], 'headline': HEADLINE}
+    return {'champions': champions, 'plannedChampions': planned, 'defaultChampion': default_champion, 'sidebarItems': item_group(all_items), 'buffs': buffs, 'teamBuffs': team_buffs, 'slices': ['Craftable', 'Artifact', 'Radiant', 'Emblem', 'Trait', 'Team Traits', 'Augment/Buff', 'Takedowns'], 'builds': _build_options(list_builds()), 'defaults': {'enemy': {'hp': 1800, 'armor': 100, 'mr': 100}, 'stacking': {'modes': list(stacking.MODES), 'default': stacking.NONE}, 'stages': ['2-1', '3-1', '4-1', '5-1', '6-1'], 'stageDefault': '4-1', 'frameRates': [30], 'duration': 30, 'numItems': 3, 'numBuffs': {'min': 1, 'max': 10, 'default': 2}, 'layout': {'targets': TARGETS, 'max': MAX_TARGETS}, 'traceSeconds': list(TRACE_SECONDS)}, 'dpsWindows': [{'key': _window_key(w), 'label': f'{w[0]}–{w[1]} s'} for w in DPS_WINDOWS], 'headline': HEADLINE}
 
 def _build_champion(cfg):
     champ = _champion_class(cfg)(int(cfg['level']), build=_build(cfg))
@@ -209,6 +212,10 @@ def _build_champion(cfg):
 
 def _build(cfg):
     return load_build(cfg.get('build') or None)
+
+def _build_options(builds):
+    named = [{'version': b['version'], 'label': b['patch']} for b in builds if b.get('patch')]
+    return named or [_build_option(b) for b in builds]
 
 def _build_option(b):
     v = b['version']

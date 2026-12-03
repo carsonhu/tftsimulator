@@ -1343,6 +1343,14 @@ table {
   font-size: 1.06em;
 }
 
+/* Narrower side padding than the other tables: the Emblem slice's dropdowns
+   made the table wider than its column (owner, 2026-12-02). */
+#resultsTable td,
+#resultsTable th {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
 /* trait badges in the table: as small as the item art */
 #resultsTable .trait-badge {
   width: 25px;

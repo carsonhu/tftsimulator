@@ -15,7 +15,7 @@ class IonicSpark(BuildTrait):
 
     @staticmethod
     def extraParameters():
-        return {'Title': 'Gift', 'Min': 0, 'Max': len(IonicSpark.GIFTS) - 1, 'Default': 0, 'Options': IonicSpark.GIFTS}
+        return {'Title': 'Gift', 'Min': 0, 'Max': len(IonicSpark.GIFTS) - 1, 'Default': 0, 'Options': IonicSpark.GIFTS, 'FromTier': 2}
 
     def performAbility(self, phase, time, champion, input_=0):
         tier = champion.trait_tier(self.KEY)

@@ -2876,6 +2876,12 @@ class SonaKDA(Sona):
     KEY = 'DA_Sona19_KDA'
     MODE = 'K/DA'
     display_name = 'Sona (K/DA)'
+    MANA_CUT = 'GE_Sona19_KDAManaGainReduction'
+
+    def pulse_mana(self):
+        if self.MANA_CUT in (self.data.d.get('effects') or []):
+            return super().pulse_mana() - self.row('KDA_ManaPerPassiveTickReduction')
+        return super().pulse_mana()
 
 class SonaHeartsteel(Sona):
     KEY = 'DA_Sona19_Heartsteel'
@@ -2901,7 +2907,7 @@ class SonaIonicSpark(Sona):
     MODE = 'Ionic Spark'
     display_name = 'Sona (Ionic Spark)'
 champ_list = ['Neeko', 'Varus', 'Draven', 'Kaisa', 'Yunara', 'Ziggs', 'Senna', 'Ezreal', 'Lux', 'Gnar', 'Malzahar', 'Samira', 'Karthus', 'OlafHeroAugment', 'Ashe', 'Viego', 'Kayle', 'Lucian', 'RenataGlasc', 'Zoe', 'Bard', 'Syndra', 'Briar', 'Xayah', 'Katarina', 'Kayn', 'Qiyana', 'Seraphine', 'SeraphineRisingStar', 'SeraphineSuperstar', 'Yuumi', 'Yone', 'Tristana', 'Mel', 'Jinx', 'Ahri', 'Jhin', 'Vladimir', 'Alune', 'Yasuo', 'Vayne', 'Aphelios', 'Aurora', 'Jax', 'Vi', 'TwistedFate', 'MissFortune', 'Zeri', 'Sona', 'SonaKDA', 'SonaHeartsteel', 'SonaPentakill', 'SonaTrueDamage', 'SonaIonicSpark']
-planned_champs = {'AnnieHeroAugment': 'DA_Annie19_HeroAugment_Override', 'Evelynn': 'DA_Evelynn19', 'AkaliKDA': 'DA_AkaliKDA19', 'AkaliTrueDamage': 'DA_Akali_TrueDamage19', 'Gwen': 'DA_Gwen19', 'Mordekaiser': 'DA_Mordekaiser19', 'Taliyah': 'DA_Taliyah19', 'Teemo': 'DA_Teemo19', 'BaronNashor': 'DA_BaronNashor19', 'Smeech': 'DA_Smeech19'}
+planned_champs = {'AnnieHeroAugment': 'DA_Annie19_HeroAugment_Override', 'Evelynn': 'DA_Evelynn19', 'AkaliKDA': 'DA_AkaliKDA19', 'AkaliTrueDamage': 'DA_Akali_TrueDamage19', 'Gwen': 'DA_Gwen19', 'Mordekaiser': 'DA_Mordekaiser19', 'Taliyah': 'DA_Taliyah19', 'Teemo': 'DA_Teemo19', 'Graves': 'DA_Graves19', 'BaronNashor': 'DA_BaronNashor19', 'Smeech': 'DA_Smeech19'}
 planned_labels = {'AnnieHeroAugment': 'Annie (Hero)', 'AkaliKDA': 'Akali (K/DA)', 'AkaliTrueDamage': 'Akali (True Damage)'}
 
 class TrainingDummy(Champion):
