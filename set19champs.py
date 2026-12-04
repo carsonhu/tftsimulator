@@ -728,9 +728,11 @@ class Kayle(BuildChampion):
         r = self.aspd.stat / (self.base_aspd * (1 + self.row('BonusAttackSpeed')))
         return min(max(r ** 0.5 if root else r, 1), clamp)
 
+    def buff_seconds(self, s):
+        return self.row('Duration') + self.DURATION_SHARE * self.begin_len * s
+
     def hit_cast(self, opponents, items):
-        s = self._speed(self.START_CLAMP, root=False)
-        duration = self.row('Duration') + self.DURATION_SHARE * self.begin_len / s
+        duration = self.buff_seconds(self._speed(self.START_CLAMP, root=False))
         self.curMana = self.fullMana.stat
         self._cast(opponents, items, 0)
         while self.events and (not self.counting):
@@ -747,7 +749,7 @@ class Kayle(BuildChampion):
         s = self._speed(self.START_CLAMP, root=False)
         self.timing.cast_lock = (ticks_up(self.begin_unlock / s) + 1) / TPS
         start = self.tick + ticks_up(self.buff_at / s)
-        duration = self.row('Duration') + self.DURATION_SHARE * self.begin_len / s
+        duration = self.buff_seconds(s)
 
         def buff():
             self.aspd.modify('MultiplyAdditive', 1 + self.row('BonusAttackSpeed'), key='kayle_buff')
@@ -2343,6 +2345,7 @@ class Graves(BuildChampion):
     NORMAL, EMPOWERED = (1, 2)
     RANGE_UNITS, RANGE_EXTRA, RANGE_MAX = (214.5, 200.0, 2300.0)
     PROJECTILE_WIDTH = 250.0
+    DASH_SPEED = 1800.0
 
     def __init__(self, level, build=None):
         super().__init__(level, build)
@@ -2353,7 +2356,6 @@ class Graves(BuildChampion):
         t.animations = 1
         t.source['variants'] = ''
         self.on_attack_at = self.chrono_event(self.ATTACK, 'CustomEventOnAttack1')
-        self.arrive_at = self.chrono_event(self.DASH, 'Arrive')
         self.instant_lock = t.cast_lock
         t.mana_lock = 10 ** 6
         t.source['mana_lock'] = ''
@@ -2421,6 +2423,10 @@ class Graves(BuildChampion):
         cands.sort(key=lambda h: -self._bullets_hitting(h, target, dummies))
         return cands[0] if cands else self.hex
 
+    def dash_ticks(self, frm, to):
+        (x0, y0), (x1, y1) = (layout.world(frm), layout.world(to))
+        return ticks_up(math.hypot(x1 - x0, y1 - y0) / self.DASH_SPEED)
+
     def _next_animation(self):
         self._planned = self.EMPOWERED if self.empowered_left > 0 else self.NORMAL
         return (self._planned, self.aspd.stat)
@@ -2432,9 +2438,10 @@ class Graves(BuildChampion):
             to = self.dash_hex(opponents[0], dummies)
             if to != self.hex:
                 moved = layout.hex_distance(self.hex, to)
+                arrive = self.dash_ticks(self.hex, to)
                 self.hex = to
-                lock = ticks_up(self.arrive_at) / TPS
-                self.trace('dash', ticks=ticks_up(self.arrive_at), hexes=moved)
+                lock = (arrive + 1) / TPS
+                self.trace('dash', ticks=arrive, hexes=moved)
         self.timing.cast_lock = lock
         self.aspd.modify('MultiplyAdditive', 1 + self.row('AttackSpeed'), key='graves_empowered')
         self.empowered_left = int(self.row('NumAttacks'))
@@ -2444,7 +2451,7 @@ class Graves(BuildChampion):
         if self._this_empowered:
             self.empowered_left -= 1
             if self.empowered_left == 0:
-                ev = self.timing._stretched(self.on_attack_at, self.timing.attack_len, self.period_ticks())
+                ev = self.timing._stretched(self.on_attack_at, self.timing.attack_len, self.period_ticks(), self.timing.rate_threshold)
                 self.schedule_tick(self.attack_start_tick + ticks_up(ev), self._empower_ends)
 
     def _empower_ends(self):
@@ -2986,8 +2993,112 @@ class Evelynn(BuildChampion):
             if others:
                 self.multiTargetSpell(others, self.items, self.tick / TPS, len(others), self.secondary_damage, 'magical', ability_mr_pierce=self.mr_ignore)
         self.schedule_tick(self.tick + ticks_up(self.damage_at), strike)
-champ_list = ['Neeko', 'Varus', 'Draven', 'Kaisa', 'Yunara', 'Ziggs', 'Senna', 'Ezreal', 'Lux', 'Gnar', 'Malzahar', 'Samira', 'Karthus', 'OlafHeroAugment', 'Ashe', 'Viego', 'Kayle', 'Lucian', 'RenataGlasc', 'Zoe', 'Bard', 'Syndra', 'Briar', 'Xayah', 'Katarina', 'Kayn', 'Qiyana', 'Seraphine', 'SeraphineRisingStar', 'SeraphineSuperstar', 'Yuumi', 'Yone', 'Tristana', 'Mel', 'Jinx', 'Ahri', 'Jhin', 'Vladimir', 'Alune', 'Yasuo', 'Vayne', 'Aphelios', 'Aurora', 'Jax', 'Vi', 'TwistedFate', 'MissFortune', 'Zeri', 'Sona', 'SonaKDA', 'SonaHeartsteel', 'SonaPentakill', 'SonaTrueDamage', 'SonaIonicSpark', 'Evelynn']
-planned_champs = {'AnnieHeroAugment': 'DA_Annie19_HeroAugment_Override', 'AkaliKDA': 'DA_AkaliKDA19', 'AkaliTrueDamage': 'DA_Akali_TrueDamage19', 'Gwen': 'DA_Gwen19', 'Mordekaiser': 'DA_Mordekaiser19', 'Taliyah': 'DA_Taliyah19', 'Teemo': 'DA_Teemo19', 'Graves': 'DA_Graves19', 'BaronNashor': 'DA_BaronNashor19', 'Smeech': 'DA_Smeech19'}
+
+class Mordekaiser(BuildChampion):
+    KEY = 'DA_Mordekaiser19'
+    AREA = True
+    TARGETS_MAX = 4
+    HIT_MODES = ('cast', 'slam')
+    ATTACK, CAST, CLAW = ('CD_Mordekaiser19_Attack', 'CD_Mordekaiser19_Cast', 'CD_Mordekaiser19_Claw')
+    STAR3, KNOCKUP = ('CD_Mordekaiser19_3StarSpell', 'CD_Mordekaiser19_3StarKnockup')
+    NORMAL, EMPOWERED = (1, 2)
+    CLAW_LENGTH, CLAW_WIDTH = (1600.0, 680.0)
+    SLAM_HEXES = 2
+
+    def __init__(self, level, build=None):
+        super().__init__(level, build)
+        t, ch = (self.timing, self.chrono(self.ATTACK))
+        threshold = (ch.get('launch_thresholds') or {}).get('CustomLaunchAttack1')
+        if threshold is None:
+            raise BuildDataError(f'{self.KEY}: {self.ATTACK} has no CustomLaunchAttack1 threshold in build {self.build.version}')
+        t.variants = [{'selector': self.NORMAL, 'min_as': None, 'launch': t.launch, 'length': t.attack_len}, {'selector': self.EMPOWERED, 'min_as': None, 'rate_threshold': threshold, 'launch': self.chrono_event(self.ATTACK, 'CustomLaunchAttack1'), 'length': ch['length']}]
+        t.animations = 1
+        t.source['variants'] = ''
+        t.mana_lock = 10 ** 6
+        t.source['mana_lock'] = ''
+        self.yeet_at = self.chrono_event(self.CLAW, 'Yeet')
+        self.empowered_at = self.chrono_event(self.CAST, 'Empowered')
+        self.empowered = False
+        self._planned = self.NORMAL
+        self._this_slam = False
+        self.notes = "The claw's pull isn't simulated: the page's targets already stand next to the target. 3 stars: the 4th slam's execute isn't counted."
+
+    def claw_damage(self, level, AD, AP):
+        return self.row('YeetDamage', star=level) * AP
+
+    def slam_damage(self, level, AD, AP):
+        return self.row('SlamDamage', star=level) * AP
+
+    def slam_area_damage(self, level, AD, AP):
+        return self.row('SlamAOE', star=level) * AP
+
+    def hit_slam(self):
+        self.empowered = True
+
+    def claw_targets(self, target):
+        hit = [d for d, along in self.line(target, self.CLAW_LENGTH, self.CLAW_WIDTH) if along <= self.CLAW_LENGTH + 1e-09] or [target]
+        hit.sort(key=lambda d: math.dist(layout.world(self.hex), layout.world(d.hex)))
+        n = int(self.row('NumToYeet'))
+        return [(d, i < n) for i, d in enumerate(hit)]
+
+    def _empower(self):
+        self.empowered = True
+
+    def performAbility(self, opponents, items, time):
+        target, cast = (opponents[0], self.tick)
+        if self.level >= 3:
+            self.empowered = True
+            unlock = ticks_up(self.chrono_event(self.STAR3, 'Unlock'))
+            self.timing.cast_lock = (unlock + 1) / TPS
+            self.timing.source['cast_lock'] = ''
+            slams = [t for n, t in self.chrono(self.STAR3)['events'] if n == 'Slam']
+            for k, at in enumerate(slams, 1):
+                self.schedule_tick(cast + ticks_up(at), lambda k=k: self._star3_slam(k))
+            return
+
+        def yeet():
+            hit = self.claw_targets(target)
+            self.trace('area', at=target, hit=[d for d, _ in hit])
+            amp = self.row('ClawBonusDamageAmp')
+            for d, pulled in hit:
+                self.multiTargetSpell([d], self.items, self.tick / TPS, 1, lambda lv, AD, AP, m=1 + (amp if pulled else 0): m * self.claw_damage(lv, AD, AP), 'magical')
+        self.schedule_tick(cast + ticks_up(self.yeet_at), yeet)
+        self.schedule_tick(cast + ticks_up(self.empowered_at), self._empower)
+
+    def _star3_slam(self, k):
+        enemies = layout.in_play(self.opponents)
+        self.trace('area', at=self.opponents[0], hit=enemies)
+        land = ticks_up(self.chrono_event(self.KNOCKUP, 'Damage'))
+        self.schedule_tick(self.tick + land, lambda: [self._slam_hit(d) for d in enemies])
+
+    def _next_animation(self):
+        self._planned = self.EMPOWERED if self.empowered else self.NORMAL
+        return (self._planned, self.aspd.stat)
+
+    def onLaunch(self, opponents, items):
+        self._this_slam = self._planned == self.EMPOWERED
+
+    def fire_attack(self, opponents, items, moment, paid):
+        if not self._this_slam:
+            return super().fire_attack(opponents, items, moment, paid)
+        target = opponents[0]
+        area = self.nearby(target, self.SLAM_HEXES)
+        self.trace('area', at=target, hit=[target] + area)
+        self._slam_hit(target)
+        if area:
+            self.multiTargetSpell(area, self.items, self.tick / TPS, len(area), self.slam_area_damage, 'magical')
+
+    def _slam_hit(self, target):
+        items, now = (self.items, self.tick / TPS)
+        dmg = self.slam_damage(self.level, self.bonus_ad.stat, self.ap.stat)
+        crit_dmg = dmg * self.critDamage() if self.canSpellCrit else dmg
+        amp = self.dmgMultiplier.stat * self.extraDmgMultiplier.stat
+        tags = damage_tags('magical', UNIT, ON_HIT, ON_SPELL, IS_ATTACK)
+        self.emit(ONHIT_PRE, CombatEvent(self, target, dtype='magical', tags=tags, time=now), items)
+        self.doDamage(target, items, self.crit.stat if self.canSpellCrit else 0, crit_dmg * amp, dmg * amp, 'magical', now, tags=tags)
+        self.emit(ONHIT_AFTER, CombatEvent(self, target, tags=tags, time=now), items)
+champ_list = ['Neeko', 'Varus', 'Draven', 'Kaisa', 'Yunara', 'Ziggs', 'Senna', 'Ezreal', 'Lux', 'Gnar', 'Malzahar', 'Samira', 'Karthus', 'OlafHeroAugment', 'Ashe', 'Viego', 'Kayle', 'Lucian', 'RenataGlasc', 'Zoe', 'Bard', 'Syndra', 'Briar', 'Xayah', 'Katarina', 'Kayn', 'Qiyana', 'Seraphine', 'SeraphineRisingStar', 'SeraphineSuperstar', 'Yuumi', 'Yone', 'Tristana', 'Mel', 'Jinx', 'Ahri', 'Jhin', 'Vladimir', 'Alune', 'Yasuo', 'Vayne', 'Aphelios', 'Aurora', 'Jax', 'Vi', 'TwistedFate', 'MissFortune', 'Zeri', 'Sona', 'SonaKDA', 'SonaHeartsteel', 'SonaPentakill', 'SonaTrueDamage', 'SonaIonicSpark', 'Evelynn', 'Mordekaiser']
+planned_champs = {'AnnieHeroAugment': 'DA_Annie19_HeroAugment_Override', 'AkaliKDA': 'DA_AkaliKDA19', 'AkaliTrueDamage': 'DA_Akali_TrueDamage19', 'Gwen': 'DA_Gwen19', 'Taliyah': 'DA_Taliyah19', 'Teemo': 'DA_Teemo19', 'Graves': 'DA_Graves19', 'BaronNashor': 'DA_BaronNashor19', 'Smeech': 'DA_Smeech19'}
 planned_labels = {'AnnieHeroAugment': 'Annie (Hero)', 'AkaliKDA': 'Akali (K/DA)', 'AkaliTrueDamage': 'Akali (True Damage)'}
 
 class TrainingDummy(Champion):
