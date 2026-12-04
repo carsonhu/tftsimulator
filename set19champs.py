@@ -2930,8 +2930,64 @@ class SonaIonicSpark(Sona):
     KEY = 'DA_Sona19_IonicSpark'
     MODE = 'Ionic Spark'
     display_name = 'Sona (Ionic Spark)'
-champ_list = ['Neeko', 'Varus', 'Draven', 'Kaisa', 'Yunara', 'Ziggs', 'Senna', 'Ezreal', 'Lux', 'Gnar', 'Malzahar', 'Samira', 'Karthus', 'OlafHeroAugment', 'Ashe', 'Viego', 'Kayle', 'Lucian', 'RenataGlasc', 'Zoe', 'Bard', 'Syndra', 'Briar', 'Xayah', 'Katarina', 'Kayn', 'Qiyana', 'Seraphine', 'SeraphineRisingStar', 'SeraphineSuperstar', 'Yuumi', 'Yone', 'Tristana', 'Mel', 'Jinx', 'Ahri', 'Jhin', 'Vladimir', 'Alune', 'Yasuo', 'Vayne', 'Aphelios', 'Aurora', 'Jax', 'Vi', 'TwistedFate', 'MissFortune', 'Zeri', 'Sona', 'SonaKDA', 'SonaHeartsteel', 'SonaPentakill', 'SonaTrueDamage', 'SonaIonicSpark']
-planned_champs = {'AnnieHeroAugment': 'DA_Annie19_HeroAugment_Override', 'Evelynn': 'DA_Evelynn19', 'AkaliKDA': 'DA_AkaliKDA19', 'AkaliTrueDamage': 'DA_Akali_TrueDamage19', 'Gwen': 'DA_Gwen19', 'Mordekaiser': 'DA_Mordekaiser19', 'Taliyah': 'DA_Taliyah19', 'Teemo': 'DA_Teemo19', 'Graves': 'DA_Graves19', 'BaronNashor': 'DA_BaronNashor19', 'Smeech': 'DA_Smeech19'}
+
+class Evelynn(BuildChampion):
+    KEY = 'DA_Evelynn19'
+    AREA = True
+    TARGETS_MAX = 6
+    CAST, DASH = ('CD_Evelynn19_Spell', 'CD_Evelynn19_CombatStartDash')
+    CONE_ANGLE = 200
+    CONE_BACKSET = 100
+    FIRST_ATTACK_AFTER_ARRIVE = 2
+
+    def __init__(self, level, build=None):
+        super().__init__(level, build)
+        self.damage_at = self.chrono_event(self.CAST, 'Damage')
+        self.arrive = self.chrono_event(self.DASH, 'Arrive')
+        self.mr_ignore = self.row('MRPercentIgnore')
+        self.cone_length = self.row('SemiCircleHex') * HEX_UNITS
+
+    def prepare_timing(self):
+        super().prepare_timing()
+        if self.attack_range <= 1:
+            self.busy_until = ticks_up(self.arrive) + self.FIRST_ATTACK_AFTER_ARRIVE
+
+    def primary_damage(self, level, AD, AP):
+        return self.row('DamageTarget', star=level) * AP
+
+    def secondary_damage(self, level, AD, AP):
+        return self.row('DamageNonTarget', star=level) * AP
+
+    def cone_hits(self, target):
+        sx, sy = layout.world(self.hex)
+        tx, ty = layout.world(target.hex)
+        n = math.hypot(tx - sx, ty - sy) or 1
+        ux, uy = ((tx - sx) / n, (ty - sy) / n)
+        ax, ay = (tx - ux * self.CONE_BACKSET, ty - uy * self.CONE_BACKSET)
+        half = math.radians(self.CONE_ANGLE / 2)
+        hit = []
+        for d in layout.in_play(self.opponents):
+            if d is target:
+                continue
+            x, y = layout.world(d.hex)
+            dx, dy = (x - ax, y - ay)
+            dist = math.hypot(dx, dy)
+            if dist <= self.cone_length + 1e-09 and (dist == 0 or math.acos(max(-1.0, min(1.0, (dx * ux + dy * uy) / dist))) <= half + 1e-09):
+                hit.append(d)
+        return hit
+
+    def performAbility(self, opponents, items, time):
+        target = opponents[0]
+
+        def strike():
+            others = self.cone_hits(target)
+            self.trace('area', at=target, hit=[target] + others)
+            self.multiTargetSpell([target], self.items, self.tick / TPS, 1, self.primary_damage, 'magical', ability_mr_pierce=self.mr_ignore)
+            if others:
+                self.multiTargetSpell(others, self.items, self.tick / TPS, len(others), self.secondary_damage, 'magical', ability_mr_pierce=self.mr_ignore)
+        self.schedule_tick(self.tick + ticks_up(self.damage_at), strike)
+champ_list = ['Neeko', 'Varus', 'Draven', 'Kaisa', 'Yunara', 'Ziggs', 'Senna', 'Ezreal', 'Lux', 'Gnar', 'Malzahar', 'Samira', 'Karthus', 'OlafHeroAugment', 'Ashe', 'Viego', 'Kayle', 'Lucian', 'RenataGlasc', 'Zoe', 'Bard', 'Syndra', 'Briar', 'Xayah', 'Katarina', 'Kayn', 'Qiyana', 'Seraphine', 'SeraphineRisingStar', 'SeraphineSuperstar', 'Yuumi', 'Yone', 'Tristana', 'Mel', 'Jinx', 'Ahri', 'Jhin', 'Vladimir', 'Alune', 'Yasuo', 'Vayne', 'Aphelios', 'Aurora', 'Jax', 'Vi', 'TwistedFate', 'MissFortune', 'Zeri', 'Sona', 'SonaKDA', 'SonaHeartsteel', 'SonaPentakill', 'SonaTrueDamage', 'SonaIonicSpark', 'Evelynn']
+planned_champs = {'AnnieHeroAugment': 'DA_Annie19_HeroAugment_Override', 'AkaliKDA': 'DA_AkaliKDA19', 'AkaliTrueDamage': 'DA_Akali_TrueDamage19', 'Gwen': 'DA_Gwen19', 'Mordekaiser': 'DA_Mordekaiser19', 'Taliyah': 'DA_Taliyah19', 'Teemo': 'DA_Teemo19', 'Graves': 'DA_Graves19', 'BaronNashor': 'DA_BaronNashor19', 'Smeech': 'DA_Smeech19'}
 planned_labels = {'AnnieHeroAugment': 'Annie (Hero)', 'AkaliKDA': 'Akali (K/DA)', 'AkaliTrueDamage': 'Akali (True Damage)'}
 
 class TrainingDummy(Champion):

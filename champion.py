@@ -129,7 +129,7 @@ class Champion(FastDeepCopy):
         return self.tick >= self.busy_until
 
     def addMana(self, amount, time=None) -> None:
-        if self.tick >= self.busy_until and self.tick >= self.mana_locked_until:
+        if self.tick >= self.mana_locked_until:
             self.curMana += amount * self.manaGainMultiplier.stat
 
     def abilityScaling(self, level):

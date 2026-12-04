@@ -209,7 +209,7 @@ class Manazane(BuildItem):
             total = self.row(champion, 'CastManaGain')
             per = total / self.row(champion, 'CastManaGainDuration') * self.row(champion, 'ManaGainPeriod')
             self.next_tick += ticks_up(self.row(champion, 'ManaGainPeriod'))
-            if champion.tick >= champion.busy_until and champion.tick >= champion.mana_locked_until:
+            if champion.tick >= champion.mana_locked_until:
                 champion.addMana(per)
                 self.given += per
                 if self.given >= total - 1e-09:
