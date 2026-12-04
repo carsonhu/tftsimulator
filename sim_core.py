@@ -37,5 +37,5 @@ def do_experiment_one_extra(champion, opponent, item_list, buff_list, duration: 
     for extras, is_buff in ((item_list, False), (buff_list, True)):
         for extra in extras:
             champ, results = run_one(champion, opponent, extra, is_buff, duration, frame_rate, layout)
-            sim_list.append({'Champ': ChampLabel(champ.name, champ.level), 'Extra': extra, 'Results': results})
+            sim_list.append({'Champ': ChampLabel(champ.name, champ.level), 'Extra': extra, 'Results': results, 'Casts': getattr(champ, 'cast_report', None)})
     return sim_list

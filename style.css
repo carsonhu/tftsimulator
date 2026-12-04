@@ -1351,6 +1351,25 @@ table {
   padding-right: 8px;
 }
 
+/* The cast columns (Sona: castColumns in app.js; owner, 2026-12-04): each cast's Time and Damage under a group
+   heading, set apart from the DPS column by a rule before each group. */
+#resultsTable .group-start {
+  border-left: 2px solid #4a4d5c;
+  padding-left: 10px;
+}
+
+#resultsTable thead tr.col-groups th {
+  text-align: center;
+  font-weight: 600;
+  color: #fafafa;
+  border-bottom: none;
+  padding-top: 4px;
+}
+
+#resultsTable thead tr.col-groups th:not(.group-start) {
+  border-left: none;
+}
+
 /* trait badges in the table: as small as the item art */
 #resultsTable .trait-badge {
   width: 25px;

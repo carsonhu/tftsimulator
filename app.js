@@ -2446,6 +2446,37 @@ function seriesColor(slot) {
   return slot === BASE_SLOT ? BASE_COLOR : COLORS[slot % COLORS.length];
 }
 
+// The cast columns (catalog castReport, sim_entry "casts"): for each of the first n casts, when it starts and the damage
+// it deals, under a "1st cast" group heading; "—" when the fight (sim_entry.CAST_REPORT_SECONDS) holds no such cast.
+// Raw values in both Show modes. Sona: the wave's damage on every enemy, after resists (owner, 2026-12-04).
+function castColumns(n) {
+  const ordinal = (i) => i + 1 + (["st", "nd", "rd"][i] || "th");
+  const cols = [];
+  for (let i = 0; i < n; i++) {
+    const group = ordinal(i) + " cast";
+    const cast = (row) => (row.casts && row.casts[i]) || null;
+    cols.push({
+      label: `${group}: time`,
+      head: "Time",
+      group,
+      groupStart: true,
+      lowerBetter: true,
+      title: `When the ${group} starts, in seconds from the start of combat`,
+      get: (row) => (cast(row) ? cast(row).t : null),
+      format: (v) => (v === null ? "—" : v.toFixed(1) + " s"),
+    });
+    cols.push({
+      label: `${group}: damage`,
+      head: "Damage",
+      group,
+      title: `The damage the ${group} deals, every enemy it hits together, after armor and MR (crits averaged)`,
+      get: (row) => (cast(row) ? cast(row).dmg : null),
+      format: (v) => (v === null ? "—" : v.toLocaleString("en-US")),
+    });
+  }
+  return cols;
+}
+
 function renderResults() {
   const payload = state.current;
   if (!payload) return;
@@ -2461,13 +2492,20 @@ function renderResults() {
     title: `This row's DPS divided by the base setup's (the NoItem row: nothing added), averaged over fights ending ${w.label} (1.50 = 50% more damage)`,
     get: (row) => row.ratio[w.key],
   });
-  const dpsCols = state.displayDps
-    ? DPS_WINDOWS.map(ratioCol)
-    : DPS_WINDOWS.map((w) => ({
-        label: "DPS " + w.label,
-        title: `Average damage per second over fights ending ${w.label}`,
-        get: (row) => row.dps[w.key],
-      })).concat([ratioCol(headline)]);
+  const dpsCol = (w) => ({
+    label: "DPS " + w.label,
+    title: `Average damage per second over fights ending ${w.label}`,
+    get: (row) => row.dps[w.key],
+  });
+  // A champion whose fights turn on its first casts (catalog castReport: Sona, 2; owner, 2026-12-04) gets one DPS
+  // column (20-30 s, or its ratio) and then, set apart, each cast's start time and damage (sim_entry "casts")
+  const ran = state.currentCfg && champMeta(state.currentCfg.champ);
+  const castCount = (ran && ran.castReport) || 0;
+  const dpsCols = castCount
+    ? [state.displayDps ? ratioCol(headline) : dpsCol(headline)].concat(castColumns(castCount))
+    : state.displayDps
+      ? DPS_WINDOWS.map(ratioCol)
+      : DPS_WINDOWS.map(dpsCol).concat([ratioCol(headline)]);
 
   // Every column is described the same way, so the header handler is
   // written once.
@@ -2503,9 +2541,10 @@ function renderResults() {
   const scales = new Map();
   dpsCols.forEach((col) => {
     const values = payload.rows
-      .map((row) => Number(col.get(row)))
-      .filter((v) => Number.isFinite(v));
-    scales.set(col.label, { min: Math.min(...values), max: Math.max(...values) });
+      .map((row) => col.get(row))
+      .filter((v) => v !== null && Number.isFinite(Number(v)))
+      .map(Number);
+    scales.set(col.label, { min: Math.min(...values), max: Math.max(...values), lowerBetter: !!col.lowerBetter });
   });
 
   // Sorting is a view concern: the payload is left alone so that clearing the
@@ -2518,6 +2557,8 @@ function renderResults() {
       const va = sortCol.get(a);
       const vb = sortCol.get(b);
       if (sortCol.text) return dir * String(va).localeCompare(String(vb));
+      // a cast that never came sorts last either way
+      if (va === null || vb === null) return (va === null) - (vb === null);
       return dir * (Number(va) - Number(vb));
     });
   }
@@ -2525,8 +2566,28 @@ function renderResults() {
   const table = $("resultsTable");
   table.innerHTML = "";
   const thead = table.createTHead();
+  // the cast columns' group row ("1st cast" over its Time and Damage), blank over the columns before them
+  if (columns.some((col) => col.group)) {
+    const groupRow = thead.insertRow();
+    groupRow.className = "col-groups";
+    for (let i = 0; i < columns.length; ) {
+      const group = columns[i].group;
+      let span = 1;
+      while (i + span < columns.length && columns[i + span].group === group) span++;
+      const th = document.createElement("th");
+      th.colSpan = span;
+      th.textContent = group || "";
+      if (group) th.className = "group-start";
+      groupRow.appendChild(th);
+      i += span;
+    }
+  }
   const headRow = thead.insertRow();
-  for (const col of columns) headRow.appendChild(sortableHeader(col));
+  for (const col of columns) {
+    const th = sortableHeader(col);
+    if (col.groupStart) th.classList.add("group-start");
+    headRow.appendChild(th);
+  }
 
   const tbody = table.createTBody();
   const viewed = vizRow();
@@ -2566,8 +2627,10 @@ function renderResults() {
       const cell = tr.insertCell();
       const value = col.get(row);
       if (col.render) col.render(cell, row);
+      else if (col.format) cell.textContent = col.format(value);
       else cell.textContent = col.text ? value : formatNumber(value);
-      if (col.shade && state.colorScale) {
+      if (col.groupStart) cell.classList.add("group-start");
+      if (col.shade && state.colorScale && value !== null) {
         shadeCell(cell, Number(value), scales.get(col.label));
       }
     }
@@ -2833,7 +2896,7 @@ function updateViz() {
 function sortableHeader(col) {
   const th = document.createElement("th");
   th.className = "sortable";
-  th.textContent = col.label;
+  th.textContent = col.head || col.label; // head: a shorter text under a group heading (the cast columns' "Time")
   if (col.title) th.title = col.title;
 
   const active = state.sort.key === col.label;
@@ -2873,8 +2936,8 @@ function shadeCell(cell, value, scale) {
   if (!Number.isFinite(value)) return;
   const span = scale.max - scale.min;
   // A column with no spread carries no information to encode; leave it bare
-  // rather than painting every cell the same shade.
-  const t = span > 0 ? (value - scale.min) / span : 0;
+  // rather than painting every cell the same shade. A time column is darkest at its earliest (lowerBetter).
+  const t = span > 0 ? (scale.lowerBetter ? scale.max - value : value - scale.min) / span : 0;
   cell.style.backgroundColor = "rgba(" + SCALE_RGB + ", " + t.toFixed(3) + ")";
   // no rank tooltip (owner, 2026-11-19): it popped up over the row's own hover card
 }

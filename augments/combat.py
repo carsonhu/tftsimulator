@@ -82,6 +82,22 @@ class DoubleTrouble(_ADAP):
     KEY, display_name, ROWS = ('DA_DoubleTrouble', 'Double Trouble', (('DamageStatAdd', 1),))
 
 @register('augment')
+class MadScienceHuge(BuildAugment):
+    KEY, display_name = ('DA_MadScience', 'Mad Science (Huge)')
+
+    def stats(self, champion):
+        champion.bonus_ad.modify('+', self.value(champion, 'HugeADAP'))
+        champion.ap.modify('+', self.value(champion, 'HugeADAP'))
+
+@register('augment')
+class MadScienceTiny(BuildAugment):
+    KEY, display_name = ('DA_MadScience', 'Mad Science (Tiny)')
+    CARD_NOTE = ('Simulated', "Attack speed only: the durability doesn't change the damage this unit deals.")
+
+    def stats(self, champion):
+        champion.aspd.modify('MultiplyAdditive', self.value(champion, 'TinyAS'))
+
+@register('augment')
 class HoldTheLine(BuildAugment):
     KEY, display_name = ('DA_HoldTheLine', 'Hold the Line')
 

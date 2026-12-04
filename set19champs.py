@@ -2790,6 +2790,7 @@ class Sona(BuildChampion):
     HP_NOT_IN_BUILD = True
     HIT_ITEMS_EXTRA = ('GuinsoosRageblade',)
     HIT_SECONDS_STEP = 1
+    CAST_REPORT = 2
     PORTRAIT = 'Sona'
     PULSE, CAST = ('CD_Sona19_PassivePulse', 'CD_Sona19_Spell')
     MISSILE_FLIGHT = 0.7495
@@ -2806,6 +2807,7 @@ class Sona(BuildChampion):
         self.ap.modify('+', AttributeBased(self.aspd, k, pre=-self.base_aspd), channel=2, key='sona_as')
         self.pulse_run = 0
         self.pulses = 0
+        self.cast_report = []
 
     def _form_stats(self):
         pass
@@ -2874,9 +2876,13 @@ class Sona(BuildChampion):
         self.simulateLaunch(items)
         start = self.tick
         sx, sy = layout.world(self.hex)
+        report = {'t': start / TPS, 'dmg': 0.0}
+        self.cast_report.append(report)
 
         def hit(d, share):
+            dealt = self.dmgDealt
             self.multiTargetSpell([d], self.items, self.tick / TPS, 1, lambda level, AD, AP: share, 'magical')
+            report['dmg'] += self.dmgDealt - dealt
 
         def wave():
             enemies = layout.in_play(self.opponents)

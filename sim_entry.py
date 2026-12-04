@@ -12,6 +12,7 @@ from layout import MAX_TARGETS, TARGETS, Layout
 from helpers import buff_display_map, buff_display_names, item_display_map
 from simulator import Simulator
 DPS_WINDOWS = [(10, 20), (20, 30)]
+CAST_REPORT_SECONDS = 60
 HEADLINE = '20-30'
 
 def _window_key(window):
@@ -129,7 +130,7 @@ def get_catalog():
         if getattr(cls, 'canFourStar', False):
             levels.append(4)
         parent = next((b.__name__ for b in cls.__mro__[1:] if b.__name__ in set19champs.champ_list), None)
-        champions.append({'name': name, 'key': cls.KEY, 'label': getattr(cls, 'display_name', name), 'levels': levels, 'area': bool(getattr(cls, 'AREA', False)), 'cost': cost, 'takedowns': bool(getattr(cls, 'TAKEDOWNS', False)), 'stacking': getattr(cls, 'STACKING', None) or None, 'askBonus': dict(getattr(cls, 'ASK_BONUS', {})), 'targetsMax': getattr(cls, 'TARGETS_MAX', MAX_TARGETS), 'targetsDefault': getattr(cls, 'TARGETS_DEFAULT', TARGETS), 'targetsMin': getattr(cls, 'TARGETS_MIN', 1), 'targetsShape': getattr(cls, 'TARGETS_SHAPE', 'cluster'), 'variantOf': parent, 'mode': getattr(cls, 'MODE', None)})
+        champions.append({'name': name, 'key': cls.KEY, 'label': getattr(cls, 'display_name', name), 'levels': levels, 'area': bool(getattr(cls, 'AREA', False)), 'cost': cost, 'takedowns': bool(getattr(cls, 'TAKEDOWNS', False)), 'stacking': getattr(cls, 'STACKING', None) or None, 'askBonus': dict(getattr(cls, 'ASK_BONUS', {})), 'targetsMax': getattr(cls, 'TARGETS_MAX', MAX_TARGETS), 'targetsDefault': getattr(cls, 'TARGETS_DEFAULT', TARGETS), 'targetsMin': getattr(cls, 'TARGETS_MIN', 1), 'targetsShape': getattr(cls, 'TARGETS_SHAPE', 'cluster'), 'castReport': getattr(cls, 'CAST_REPORT', 0), 'variantOf': parent, 'mode': getattr(cls, 'MODE', None)})
     default_champion = champions[0]['name'] if champions else None
     champions.sort(key=lambda c: (c['cost'], c['label'].lower()))
     planned = []
@@ -437,6 +438,8 @@ def _table_entries(sim_list):
     for idx, sim in enumerate(sim_list):
         entry = {'idx': idx, 'name': sim['Champ'].name, 'level': sim['Champ'].level, 'extra': _row_label(sim['Extra']), 'extraCls': type(sim['Extra']).__name__, 'extraLevel': getattr(sim['Extra'], 'level', None), 'extraParams': _row_params(sim['Extra']), 'input': _row_input(sim['Extra'])}
         entry['dps'] = {_window_key(w): _dps_window(sim['Results'], *w) for w in DPS_WINDOWS}
+        if sim.get('Casts') is not None:
+            entry['casts'] = [{'t': round(c['t'], 2), 'dmg': int(round(c['dmg']))} for c in sim['Casts']]
         entries.append(entry)
     for entry in entries:
         base = next((e['dps'] for e in entries if (e['name'], e['level'], e['extraCls']) == (entry['name'], entry['level'], 'NoItem')), None)
@@ -478,10 +481,14 @@ def run_slice(cfg, full=False):
     slice_name = cfg.get('slice', 'Craftable')
     duration = max(float(cfg.get('t', 30)), DPS_WINDOWS[-1][1])
     frame_rate = int(cfg.get('frame_rate', 30))
+    fight = max(duration, CAST_REPORT_SECONDS) if getattr(_champion_class(cfg), 'CAST_REPORT', 0) else duration
     items, buffs = _slice_inputs(slice_name, cfg)
-    sim_list = sim_core.do_experiment_one_extra(champ, enemy, items, buffs, duration, frame_rate, layout=_layout(cfg))
+    sim_list = sim_core.do_experiment_one_extra(champ, enemy, items, buffs, fight, frame_rate, layout=_layout(cfg))
     rows = _table_entries(sim_list)
-    timelines = {str(e['idx']): (_timeline if full else _chart_timeline)(sim_list[e['idx']]['Results']) for e in rows}
+
+    def shown(results):
+        return results if fight == duration else [r for r in results if r[0] <= duration + 1e-09]
+    timelines = {str(e['idx']): (_timeline if full else _chart_timeline)(shown(sim_list[e['idx']]['Results'])) for e in rows}
     return {'slice': slice_name, 'rows': rows, 'timelines': timelines}
 HIT_ITEMS_AD = [(None, ['Deathblade']), (None, ['InfinityEdge']), (None, ['LastWhisper']), (None, ['GiantSlayer']), (None, ['GiantSlayerNoTank']), (None, ['SteraksGage']), (None, ['HandOfJustice']), (None, ['JeweledGauntlet']), (None, ['StrikersFlail'])]
 HIT_ITEMS_AP = [(None, ['ArchangelsStaff']), (None, ['RabadonsDeathcap']), (None, ['InfinityEdge']), (None, ['JeweledGauntlet']), (None, ['StrikersFlail']), (None, ['GiantSlayer']), (None, ['GiantSlayerNoTank']), (None, ['HandOfJustice']), (None, ['VoidStaff']), (None, ['NashorsTooth']), ('Spear of Shojin / Blue Buff', ['SpearOfShojin', 'BlueBuff'])]
