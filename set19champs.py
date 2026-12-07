@@ -1214,8 +1214,7 @@ class Kayn(BuildChampion):
     def doDamage(self, opponent, items, critChance, damageIfCrit, damage, dtype, time, tags=frozenset(), ability_armor_pierce=0, ability_mr_pierce=0):
         super().doDamage(opponent, items, critChance, damageIfCrit, damage, dtype, time, tags, ability_armor_pierce, ability_mr_pierce)
         if UNIT in tags and self.shadow_assassin():
-            c = min(1, critChance)
-            pre = damage * (1 - c) + damageIfCrit * c
+            pre = self.premitigation(critChance, damageIfCrit, damage, tags)
             bonus = pre * self.row('HeartsteelStan_MagicDamagePostTransform')
             super().doDamage(opponent, items, 0, bonus, bonus, 'magical', time, tags=damage_tags('magical', TRAIT))
 

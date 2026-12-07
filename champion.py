@@ -37,6 +37,7 @@ class Champion(FastDeepCopy):
         self.extraDmgMultiplier = Attribute(1)
         self.crit = Attribute(0.25)
         self.critDmg = Attribute(1.4)
+        self.empoweredCritDmg = Attribute(0)
         self.omnivamp = Attribute(0)
         self.bonus_range = Attribute(0)
         self.excess_crit_ratio = 0.5
@@ -350,15 +351,19 @@ class Champion(FastDeepCopy):
     def critDamage(self):
         return self.critDmg.stat + max(0, (self.crit.stat - 1) * self.excess_crit_ratio)
 
+    def premitigation(self, critChance, damageIfCrit, damage, tags):
+        critChance = min(1, critChance)
+        if critChance > 0 and UNIT in tags:
+            damageIfCrit += damage * self.empoweredCritDmg.stat
+        return damage * (1 - critChance) + damageIfCrit * critChance
+
     def doDamage(self, opponent, items, critChance, damageIfCrit, damage, dtype, time, tags=frozenset(), ability_armor_pierce=0, ability_mr_pierce=0):
         critChance = min(1, critChance)
         self.critCounter += critChance
         if self.critCounter >= 1:
             self.emit(CRIT, CombatEvent(self, opponent, dtype=dtype, tags=tags, time=time), items)
             self.critCounter -= 1
-        preDmg = damage
-        preCritDmg = damageIfCrit
-        avgDmg = preDmg * (1 - critChance) + preCritDmg * critChance
+        avgDmg = self.premitigation(critChance, damageIfCrit, damage, tags)
         self.emit(DAMAGE_PRE, CombatEvent(self, opponent, avgDmg, dtype, tags, time), items)
         avgDmg = self.damage(avgDmg, dtype, opponent, ability_armor_pierce, ability_mr_pierce)
         self.dmgDealt += avgDmg[0]

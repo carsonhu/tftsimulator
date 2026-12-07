@@ -16,6 +16,7 @@ class Hitmaker(BuildTrait):
         if champion.trait_tier(self.KEY) == 0 or not champion.has_trait(self.KEY):
             return
         champion.bonus_ad.modify('+', champion.trait_value(self.KEY, 'BaseAD'))
-        if self.params:
+        emblem = any((getattr(i, 'KEY', None) == 'DA_Hitmaker19_Emblem' for i in getattr(champion, 'items', ())))
+        if self.params or emblem:
             champion.bonus_ad.modify('+', champion.trait_value(self.KEY, 'BonusAD'))
 Hitmaker.levels = [0] + Hitmaker.breakpoints()

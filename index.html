@@ -219,6 +219,8 @@
                 <h2 class="hit-title">One <span id="hitWhat">cast</span><span id="hitPer" class="hit-per"></span></h2>
                 <!-- the champion's hits (sim_entry.run_hits "modes": attack, cast, or its own, e.g. Gnar's rock) -->
                 <div id="hitMode" class="seg" role="radiogroup" aria-label="Hit"></div>
+                <!-- three items held: which slot the rows swap (renderHitReplace; owner, 2026-12-07) -->
+                <div id="hitReplace" class="seg hit-replace" role="radiogroup" aria-label="Item slot to swap" hidden></div>
                 <label class="checkbox-row hit-radiant" title="Each item's Radiant version instead">
                   <input type="checkbox" id="hitRadiant" />
                   Radiant

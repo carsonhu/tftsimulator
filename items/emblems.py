@@ -1,4 +1,6 @@
 from buildstore import BuildDataError
+from events import ONHIT_AFTER
+from items.artifacts import item_damage, stage_value
 from items.base import BuildItem, item_name
 from registry import register
 TACTICIANS = 'Item.Equippable.Item.Tacticians'
@@ -60,6 +62,8 @@ class BuildEmblem(BuildItem):
         entry = self.build_entry(champion)
         as_ = self.row(champion, 'EmblemAS') if 'EmblemAS' in entry.rows() else 0
         calc = (entry.d.get('calcs') or {}).get('AttackSpeedCalc1')
+        if calc is None and (not as_):
+            return
         try:
             one, plus = (float(x) for x in calc.split(' + '))
         except (AttributeError, ValueError):
@@ -72,6 +76,56 @@ class BuildEmblem(BuildItem):
 def _emblem(name, key, effect, trait):
     cls = type(name, (BuildEmblem,), {'KEY': key, 'STATS': (effect,), 'TRAIT': trait, 'display_name': item_name(key), '__module__': __name__, '__doc__': f'{item_name(key)}: stats {effect} only.'})
     globals()[name] = register('emblem')(cls)
-for _row in [('KDAEmblem', 'DA_KDA19_Emblem', 'GE_KDA19_Emblem', 'KDA'), ('IllbeatsEmblem', 'DA_IllBeats19_Emblem', 'GE_IllBeats19_Emblem', 'Illbeats'), ('IonicSparkEmblem', 'DA_IonicSpark19_Emblem', 'GE_IonicSpark19_Emblem', 'IonicSpark'), ('RockEmblem', 'DA_DemonVision19_Emblem', 'GE_DemonVision19_Emblem', None), ('BeachPopEmblem', 'DA_Oceansong19_Emblem', 'GE_Oceansong19_Emblem', 'BeachPop'), ('PentakillEmblem', 'DA_Pentakill19_Emblem', 'GE_Pentakill19_Emblem', 'Pentakill'), ('JazzEmblem', 'DA_Jazz19_Emblem', 'GE_Jazz19_Emblem', 'Jazz'), ('TrueDamageEmblem', 'DA_TrueDamage19_Emblem', 'GE_TrueDamage19_Emblem', 'TrueDamage'), ('ClassicalEmblem', 'DA_Virtuosos19_Emblem', 'GE_Virtuosos19_Emblem', 'Classical'), ('HyperpopEmblem', 'DA_GlitterBomb19_Emblem', 'GE_GlitterBomb19_Emblem', 'Hyperpop'), ('ProdigyEmblem', 'DA_Prodigy19_Emblem', 'GE_Prodigy19_Emblem', 'Prodigy')]:
+for _row in [('KDAEmblem', 'DA_KDA19_Emblem', 'GE_KDA19_Emblem', 'KDA'), ('IllbeatsEmblem', 'DA_IllBeats19_Emblem', 'GE_IllBeats19_Emblem', 'Illbeats'), ('IonicSparkEmblem', 'DA_IonicSpark19_Emblem', 'GE_IonicSpark19_Emblem', 'IonicSpark'), ('RockEmblem', 'DA_DemonVision19_Emblem', 'GE_DemonVision19_Emblem', None), ('BeachPopEmblem', 'DA_Oceansong19_Emblem', 'GE_Oceansong19_Emblem', 'BeachPop'), ('PentakillEmblem', 'DA_Pentakill19_Emblem', 'GE_Pentakill19_Emblem', 'Pentakill'), ('JazzEmblem', 'DA_Jazz19_Emblem', 'GE_Jazz19_Emblem', 'Jazz'), ('TrueDamageEmblem', 'DA_TrueDamage19_Emblem', 'GE_TrueDamage19_Emblem', 'TrueDamage'), ('ClassicalEmblem', 'DA_Virtuosos19_Emblem', 'GE_Virtuosos19_Emblem', 'Classical'), ('HyperpopEmblem', 'DA_GlitterBomb19_Emblem', 'GE_GlitterBomb19_Emblem', 'Hyperpop'), ('ProdigyEmblem', 'DA_Prodigy19_Emblem', 'GE_Prodigy19_Emblem', 'Prodigy'), ('ArcanistEmblem', 'DA_Arcanist19_Emblem', 'GE_Arcanist19_Emblem', 'Arcanist'), ('HitmakerEmblem', 'DA_Hitmaker19_Emblem', 'GE_Hitmaker19_Emblem', 'Hitmaker'), ('HeartsteelEmblem', 'DA_Heartsteel19_Emblem', 'GE_Heartsteel19_Emblem', 'Heartsteel')]:
     _emblem(*_row)
 del _row
+
+@register('emblem')
+class RenegadeEmblem(BuildEmblem):
+    KEY = 'DA_Renegade19_Emblem'
+    STATS = ('GE_Renegade_Emblem',)
+    TRAIT = 'Renegade'
+    display_name = item_name(KEY)
+
+    def applyStats(self, champion):
+        super().applyStats(champion)
+        champion.empoweredCritDmg.modify('+', self.row(champion, 'EmpoweredCritDamageChance') * self.row(champion, 'EmpoweredAdditionalCritDamage'))
+
+@register('emblem')
+class ManagerEmblem(BuildEmblem):
+    KEY = 'DA_Manager19_Emblem'
+    STATS = ('GE_Manager19_Emblem',)
+    TRAIT = 'Manager'
+    display_name = item_name(KEY)
+
+    def __init__(self):
+        BuildItem.__init__(self, phases=['postPreCombat', 'preAbility'])
+        self.trait = self.TRAIT
+        self.mana = 0.0
+
+    def performAbility(self, phase, time, champion, input_=0):
+        if phase == 'postPreCombat':
+            self.mana = self.row(champion, 'EmblemMaxManaPercent') * champion.fullMana.stat
+        elif phase == 'preAbility' and champion.trait_tier('DA_Manager19'):
+            champion.addMana(self.mana)
+        return input_
+
+@register('emblem')
+class SwiftstrikerEmblem(BuildEmblem):
+    KEY = 'DA_Swiftstriker19_Emblem'
+    STATS = ('GE_Swiftstriker19_Emblem_Stats',)
+    TRAIT = 'Swiftstriker'
+    display_name = item_name(KEY)
+    LISTENS = {ONHIT_AFTER: frozenset()}
+
+    def performAbility(self, phase, time, champion, input_=0):
+        item_damage(champion, input_.target, stage_value(self, champion, 'OnHitTrueDamage') * input_.effectiveness, 'true')
+        return input_
+
+@register('emblem')
+class ChoreographerEmblem(BuildEmblem):
+    KEY = 'DA_Choreographer19_Emblem'
+    STATS = ('GE_Choreographer19_Emblem', 'GE_Choreographer19_Emblem_Back')
+    SKIP = BuildEmblem.SKIP + (('MovementSpeed', '+', None),)
+    TRAIT = 'Choreographer'
+    display_name = item_name(KEY)

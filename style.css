@@ -1195,6 +1195,50 @@ button:focus-visible {
   color: #9aa0b0;
 }
 
+/* three items held: the items as they are, what the other rows swap out (owner, 2026-12-07) */
+#hitTable tr.current td {
+  color: #fafafa;
+  font-weight: 600;
+}
+
+#hitTable tr.current td:first-child {
+  box-shadow: inset 3px 0 0 #e8b64a;
+}
+
+.hit-replace {
+  align-items: center;
+}
+
+.hit-replace[hidden] {
+  display: none;
+}
+
+.hit-replace-label {
+  padding: 0 8px;
+  color: #8a90a2;
+}
+
+.hit-replace button {
+  padding: 2px 4px;
+  line-height: 0;
+}
+
+.hit-replace button img {
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  opacity: 0.55;
+}
+
+.hit-replace button.active {
+  background: #3a2e14;
+}
+
+.hit-replace button.active img {
+  opacity: 1;
+  outline: 2px solid #e8b64a;
+}
+
 #hitTable tbody tr.explained td {
   background: rgba(255, 255, 255, 0.06);
 }

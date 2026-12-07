@@ -112,7 +112,9 @@ const state = {
   optionalTraits: new Set(), // traits it holds only in some games (Collab's line-ups): offered in + Add
   slice: "Craftable",
   // The Hit panel (sim_entry.run_hits): attack or cast (null: the champion's first), Archangel's seconds (AP list)
-  hit: { mode: null, seconds: 10, radiant: false, explained: null }, // Archangel's at 10 s by default (owner)
+  // Archangel's at 10 s by default (owner); replace: the slot a full set of items swaps in the Hit table, default
+  // the last (owner, 2026-12-07)
+  hit: { mode: null, seconds: 10, radiant: false, explained: null, replace: 2 },
   hitCache: new Map(),
   displayDps: false,
   colorScale: true,
@@ -2032,7 +2034,8 @@ async function runSlice(sliceName, gen, showStatus) {
 
 async function runHits(gen) {
   const cfg = Object.assign(cfgForSlice("Craftable"),
-    { hitMode: state.hit.mode, hitSeconds: state.hit.seconds, hitRadiant: state.hit.radiant });
+    { hitMode: state.hit.mode, hitSeconds: state.hit.seconds, hitRadiant: state.hit.radiant,
+      hitReplace: state.hit.replace });
   delete cfg.slice;
   const key = JSON.stringify(cfg);
   let payload = state.hitCache.get(key);
@@ -2082,6 +2085,7 @@ function renderHits(payload) {
     };
     seg.appendChild(btn);
   }
+  renderHitReplace(payload);
   $("hitWhat").textContent = payload.mode;
   $("hitPer").textContent = payload.per ? `per ${payload.per}` : "";
   $("hitTimeField").hidden = !payload.ap;
@@ -2101,7 +2105,9 @@ function renderHits(payload) {
   for (const [label, title] of [
     ["Item", null],
     ["Damage", `Damage of ${what} on every target, after armor/MR, crits averaged`],
-    ["÷ Base", "Damage divided by the NoItem row's"],
+    payload.replace
+      ? ["÷ Now", `Damage divided by the current items' (${payload.replace.slots[payload.replace.index].label} in its slot)`]
+      : ["÷ Base", "Damage divided by the NoItem row's"],
   ]) {
     const th = document.createElement("th");
     th.textContent = label;
@@ -2115,6 +2121,7 @@ function renderHits(payload) {
     const tr = body.insertRow();
     tr.dataset.cls = row.cls;
     if (row.cls === "NoItem") tr.classList.add("base");
+    if (row.current) tr.classList.add("current"); // the items as they are: what the other rows swap out
     const name = tr.insertCell();
     const art = hitIcon(row.icons);
     if (art) name.appendChild(art);
@@ -2166,6 +2173,34 @@ function clampRows(table, key) {
   };
 }
 
+// With three items held the Hit table swaps one instead of adding a fourth (sim_entry.run_hits "replace"; owner,
+// 2026-12-07): a row of the three items' icons picks the slot, the last by default.
+function renderHitReplace(payload) {
+  const seg = $("hitReplace");
+  seg.hidden = !payload.replace;
+  seg.innerHTML = "";
+  if (!payload.replace) return;
+  seg.appendChild(Object.assign(document.createElement("span"), { className: "hit-replace-label", textContent: "Swap" }));
+  payload.replace.slots.forEach((slot, i) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("role", "radio");
+    btn.title = `Compare items in place of ${slot.label} (slot ${i + 1})`;
+    const src = state.icons.get(slot.cls);
+    if (src) btn.appendChild(Object.assign(document.createElement("img"), { src, alt: slot.label }));
+    else btn.textContent = String(i + 1);
+    const on = i === payload.replace.index;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-checked", String(on));
+    btn.onclick = () => {
+      state.hit.replace = i;
+      state.hit.explained = null;
+      runHits(state.gen);
+    };
+    seg.appendChild(btn);
+  });
+}
+
 function hitLabel(row, payload) {
   return payload.radiant ? row.label.replace(/^Radiant /, "").replace(/ \/ Radiant /g, " / ") : row.label;
 }
@@ -2175,14 +2210,16 @@ function hitLabel(row, payload) {
 // itself, so the chain multiplies to the table's ratio. Ratios only, no damage amounts (owner, 2026-11-20).
 function renderHitMath(payload) {
   const box = $("hitMath");
-  const base = payload.rows.find((r) => r.cls === "NoItem");
+  // what the ratios are over: Base, or with three items held the items as they are (the "current" row)
+  const ref = payload.reference || "NoItem";
+  const base = payload.rows.find((r) => r.cls === ref);
   const row = payload.rows.find((r) => r.cls === state.hit.explained)
-    || payload.rows.find((r) => r.cls !== "NoItem") || base;
+    || payload.rows.find((r) => r.cls !== ref && r.cls !== "NoItem") || base;
   for (const tr of document.querySelectorAll("#hitTable tbody tr")) tr.classList.toggle("explained", tr.dataset.cls === row.cls);
   box.innerHTML = "";
   if (!base || !base.math || !row.math) return;
   const b = base.math, m = row.math;
-  const solo = row.cls === "NoItem";
+  const solo = row.cls === ref;
 
   // a title bar as tall as the Hit panel's, so the item's name sits level with the table's header (owner, 2026-11-20)
   const bar = document.createElement("div");
@@ -2194,7 +2231,7 @@ function renderHitMath(payload) {
   const h = document.createElement("h3");
   const art = hitIcon(row.icons);
   if (art) h.appendChild(art);
-  h.appendChild(Object.assign(document.createElement("span"), { textContent: solo ? "Base" : row.label }));
+  h.appendChild(Object.assign(document.createElement("span"), { textContent: solo && !payload.replace ? "Base" : row.label }));
   box.appendChild(h);
 
   const pct = (v) => `${Math.round(v * 1000) / 10}%`;
@@ -2235,7 +2272,7 @@ function renderHitMath(payload) {
     return `${who}1 + ${pct(c)} crit × ${pct(extra)} bonus = ×${math.crit.toFixed(2)}` + (Math.abs(formula - math.crit) > 0.005 ? " (some hits can't crit)" : "");
   };
   const critNotes = solo || (b.crit === m.crit && b.stats.crit === m.stats.crit && b.stats.critdmg === m.stats.critdmg)
-    ? [critLine("", m)] : [critLine("Base: ", b), critLine("Item: ", m)];
+    ? [critLine("", m)] : [critLine(payload.replace ? "Now: " : "Base: ", b), critLine("Item: ", m)];
   line("", "×", "Crit", critNotes, b.crit, m.crit);
   const resist = (math) => Object.entries(math.resists).map(([k, v]) => `${k === "mr" ? "MR" : "Armor"} ${Math.round(v)}`).join(", ");
   const types = m.types.filter((t) => t !== "true");

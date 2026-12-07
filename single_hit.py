@@ -124,9 +124,11 @@ class _Recorder:
             at = len(champ.dmgVector)
             amp = champ.dmgMultiplier.stat * champ.extraDmgMultiplier.stat
             crit = min(1, critChance)
+            tags = kwargs.get('tags', args[0] if args else frozenset())
+            avg = champ.premitigation(critChance, damageIfCrit, damage, tags)
             original(opponent, items, critChance, damageIfCrit, damage, dtype, time, *args, **kwargs)
             done = sum((row[1][0] for row in champ.dmgVector[at:]))
-            self.hits.append({'at': at, 'target': next((i for i, d in enumerate(dummies) if d is opponent), -1), 'dtype': dtype, 'amped': damage, 'raw': damage / amp if amp else damage, 'avg': damage * (1 - crit) + damageIfCrit * crit, 'done': done})
+            self.hits.append({'at': at, 'target': next((i for i, d in enumerate(dummies) if d is opponent), -1), 'dtype': dtype, 'amped': damage, 'raw': damage / amp if amp else damage, 'avg': avg, 'done': done})
         champ.doDamage = do_damage
 
     def explain(self, before, divisor):

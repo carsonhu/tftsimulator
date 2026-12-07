@@ -11,7 +11,7 @@ class NoItem(Item):
         super().__init__(self.display_name, phases=None)
 NO_EFFECT_ON_DUMMIES = {'IncomingDamageMultiplier', 'IncomingHealMultiplier', 'IncomingShieldMultiplier', 'MaxTeamSizeBonus'}
 ADDITIVE_AMP = ('OutgoingDamageMultiplier', 'MultiplyAdditive')
-TAG_MAP = {'Damage.Status.CanSpellCrit': lambda c: c.addPrecision(), 'ItemTags.Hullcrusher.Equipped': lambda c: None}
+TAG_MAP = {'Damage.Status.CanSpellCrit': lambda c: c.addPrecision(), 'ItemTags.Hullcrusher.Equipped': lambda c: None, 'Set19.Trait.Heartsteel.HasEmblem': lambda c: None}
 
 def item_stats(entry, effects, skip=()):
     by_name = {e['effect']: e for e in entry.d.get('effects') or []}

@@ -36,6 +36,12 @@ class Heartsteel(BuildTrait):
             v = champion.trait_value(self.KEY, row) * (1 + stan + extra)
             champion.attribute(attr).modify(op, 1 + v if op == 'MultiplyAdditive' else v)
         champion.heartsteel_bias = member and tier >= 2 and bool(self.params >> self.BIAS & 1)
+        emblem = next((i for i in getattr(champion, 'items', ()) if getattr(i, 'KEY', None) == 'DA_Heartsteel19_Emblem'), None)
+        if emblem is not None and champion.heartsteel_bias:
+            share = emblem.row(champion, 'BiasStatPercentage')
+            for name, key, row, attr, op in self.MEMBERS:
+                v = champion.trait_value(self.KEY, row) * share
+                champion.attribute(attr).modify(op, 1 + v if op == 'MultiplyAdditive' else v)
     SWEEP_LEVELS = (0, 3, 7)
     BIAS_LEVEL = 3
     BAR_LEVELS = (3, 7)

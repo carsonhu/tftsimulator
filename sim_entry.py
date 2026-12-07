@@ -1,3 +1,4 @@
+import copy
 import datetime
 import json
 import math
@@ -499,6 +500,15 @@ def run_hits(cfg):
     import single_hit
     champ = _build_champion(cfg)
     enemy = _build_enemy(cfg)
+    held = [c for c in cfg.get('items', []) if c and c != 'NoItem']
+    replace = None
+    if len(held) == 3:
+        k = min(2, max(0, int(cfg.get('hitReplace', 2))))
+        replace = {'index': k, 'slots': [{'cls': c, 'label': getattr(set19items, c).display_name} for c in held]}
+        replaced = held[k]
+        champ = copy.deepcopy(champ)
+        slots = [i for i, item in enumerate(champ.items) if type(item).__name__ in held]
+        champ.items.pop(slots[k])
     layout = _layout(cfg)
     modes = single_hit.modes(champ)
     mode = cfg.get('hitMode') if cfg.get('hitMode') in modes else single_hit.default_mode(champ)
@@ -508,17 +518,28 @@ def run_hits(cfg):
     seconds = round(float(cfg.get('hitSeconds', HIT_SECONDS)) / step) * step if ap else 0.0
     extra = [(None, [c]) for c in getattr(champ, 'HIT_ITEMS_EXTRA', ())]
 
-    def hit(item):
-        return single_hit.damage(champ, enemy, item, False, mode, layout, seconds, explain=True)
+    def hit(item, who=None):
+        return single_hit.damage(who or champ, enemy, item, False, mode, layout, seconds, explain=True)
     radiant = bool(cfg.get('hitRadiant'))
-    base, base_math = hit(set19items.NoItem())
+    if replace is None:
+        base, base_math = hit(set19items.NoItem())
+    else:
+        base, base_math = hit(getattr(set19items, replaced)())
+        emptied = copy.deepcopy(champ)
+        emptied.item_count -= 1
+        empty, empty_math = hit(set19items.NoItem(), emptied)
 
     def row(label, classes, result):
         dmg, math = result
         item = getattr(set19items, classes[0])
         return {'cls': classes[0], 'label': label or getattr(item, 'display_name', classes[0]), 'icons': classes, 'damage': round(dmg, 1), 'ratio': round(dmg / base, 2) if base else 0, 'math': math}
-    rows = [{'cls': 'NoItem', 'label': BASE_LABEL, 'icons': [], 'damage': round(base, 1), 'ratio': 1.0, 'math': base_math}]
+    if replace is None:
+        rows = [{'cls': 'NoItem', 'label': BASE_LABEL, 'icons': [], 'damage': round(base, 1), 'ratio': 1.0, 'math': base_math}]
+    else:
+        rows = [dict(row(None, [replaced], (base, base_math)), ratio=1.0, current=True), dict(row('Empty slot', ['NoItem'], (empty, empty_math)), icons=[])]
     for label, classes in list(_hit_items(which)) + extra:
+        if replace is not None and any((c + 'Radiant' * radiant == replaced for c in classes)):
+            continue
         if not radiant:
             rows.append(row(label, classes, hit(getattr(set19items, classes[0])())))
             continue
@@ -529,7 +550,7 @@ def run_hits(cfg):
         else:
             rows += [row(None, [c], r) for c, r in shared]
     rows.sort(key=lambda r: r['damage'], reverse=True)
-    return {'modes': list(modes), 'mode': mode, 'ap': ap, 'both': which == 'both', 'seconds': seconds if ap else None, 'secondsStep': step, 'secondsLabel': "Archangel's / Guinsoo's at" if 'GuinsoosRageblade' in getattr(champ, 'HIT_ITEMS_EXTRA', ()) else "Archangel's at", 'radiant': radiant, 'per': _hit_unit(champ, mode), 'rows': rows}
+    return {'modes': list(modes), 'mode': mode, 'ap': ap, 'both': which == 'both', 'seconds': seconds if ap else None, 'secondsStep': step, 'secondsLabel': "Archangel's / Guinsoo's at" if 'GuinsoosRageblade' in getattr(champ, 'HIT_ITEMS_EXTRA', ()) else "Archangel's at", 'radiant': radiant, 'per': _hit_unit(champ, mode), 'rows': rows, 'replace': replace, 'reference': replaced if replace else 'NoItem'}
 
 def _hit_items(which):
     if which != 'both':
