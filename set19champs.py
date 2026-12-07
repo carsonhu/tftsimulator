@@ -822,6 +822,7 @@ class Bard(BuildChampion):
     CAST, WAVE = ('CD_Bard19_CastAnimMeeps', 'CD_Bard19_MeepProjectile')
     LENGTH, WIDTH = (2000, 600)
     BEHIND = 0.5
+    HIT_MODES = ('cast',)
 
     def __init__(self, level, build=None):
         super().__init__(level, build)
