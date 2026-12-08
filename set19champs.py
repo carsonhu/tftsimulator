@@ -3124,7 +3124,6 @@ class Smeech(BuildChampion):
         self.beat_attacks = 0
         self.next_resource = self.RESOURCE_PERIOD * TPS
         self.beats_per_strike = 0.0
-        self.notes = 'The spin deals 100% + 215% AD (150% + 325% at 2 stars) as the game data has it; the tooltip names the first only.'
         self.set_locks(self.aspd.stat)
 
     def strike_ticks(self, attack_speed):
