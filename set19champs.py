@@ -3097,8 +3097,118 @@ class Mordekaiser(BuildChampion):
         self.emit(ONHIT_PRE, CombatEvent(self, target, dtype='magical', tags=tags, time=now), items)
         self.doDamage(target, items, self.crit.stat if self.canSpellCrit else 0, crit_dmg * amp, dmg * amp, 'magical', now, tags=tags)
         self.emit(ONHIT_AFTER, CombatEvent(self, target, tags=tags, time=now), items)
-champ_list = ['Neeko', 'Varus', 'Draven', 'Kaisa', 'Yunara', 'Ziggs', 'Senna', 'Ezreal', 'Lux', 'Gnar', 'Malzahar', 'Samira', 'Karthus', 'OlafHeroAugment', 'Ashe', 'Viego', 'Kayle', 'Lucian', 'RenataGlasc', 'Zoe', 'Bard', 'Syndra', 'Briar', 'Xayah', 'Katarina', 'Kayn', 'Qiyana', 'Seraphine', 'SeraphineRisingStar', 'SeraphineSuperstar', 'Yuumi', 'Yone', 'Tristana', 'Mel', 'Jinx', 'Ahri', 'Jhin', 'Vladimir', 'Alune', 'Yasuo', 'Vayne', 'Aphelios', 'Aurora', 'Jax', 'Vi', 'TwistedFate', 'MissFortune', 'Zeri', 'Sona', 'SonaKDA', 'SonaHeartsteel', 'SonaPentakill', 'SonaTrueDamage', 'SonaIonicSpark', 'Evelynn', 'Mordekaiser']
-planned_champs = {'AnnieHeroAugment': 'DA_Annie19_HeroAugment_Override', 'AkaliKDA': 'DA_AkaliKDA19', 'AkaliTrueDamage': 'DA_Akali_TrueDamage19', 'Gwen': 'DA_Gwen19', 'Taliyah': 'DA_Taliyah19', 'Teemo': 'DA_Teemo19', 'Graves': 'DA_Graves19', 'BaronNashor': 'DA_BaronNashor19', 'Smeech': 'DA_Smeech19'}
+
+class Smeech(BuildChampion):
+    KEY = 'DA_Smeech19'
+    AREA = True
+    SPIN, STRIKE = ('CD_Smeech19_SpellJazzSpin', 'CD_Smeech19_Spell')
+    STRIKE_TIME = ('CT_Smeech19_ASToTotalStrikeTime', 'ASToStrikeTime')
+    AOE_HEXES = 2
+    RESOURCE_PERIOD = 1
+
+    def __init__(self, level, build=None):
+        if level >= 3:
+            raise BuildDataError(f'{self.KEY}: the 3-star cast is not simulated (5-costs: 1 and 2 stars, owner)')
+        super().__init__(level, build)
+        t = self.timing
+        t.lock_scales_with_as = False
+        t.source['lock_scales_with_as'] = ''
+        self.aoe_at = self.chrono_event(self.SPIN, 'AoE')
+        self.spin_unlock = self.chrono_event(self.SPIN, 'Unlock')
+        ch = self.chrono(self.STRIKE)
+        self.strike_frac = max((s for n, s in ch['events'] if n == 'Strike')) / ch['length']
+        self.unlock_frac = max((s for n, s in ch['events'] if n == 'Unlock')) / ch['length']
+        self.strikes = int(self.row('MaxStrikes', star=1))
+        self.beat_range = (int(self.row('BeatGainMin', star=1)), int(self.row('BeatGainMax', star=1)))
+        self.resource = self.row('ResourcePerSecond')
+        self.beat_attacks = 0
+        self.next_resource = self.RESOURCE_PERIOD * TPS
+        self.beats_per_strike = 0.0
+        self.notes = 'The spin deals 100% + 215% AD (150% + 325% at 2 stars) as the game data has it; the tooltip names the first only.'
+        self.set_locks(self.aspd.stat)
+
+    def strike_ticks(self, attack_speed):
+        duration = self.table_value(*self.STRIKE_TIME, attack_speed) / max(self.strikes, 1)
+        start = ticks_up(self.spin_unlock)
+        out = []
+        for _ in range(self.strikes):
+            out.append((start + ticks_up(self.strike_frac * duration), start + ticks_up(self.unlock_frac * duration)))
+            start = out[-1][1]
+        return (out, start)
+
+    def set_locks(self, attack_speed):
+        _, end = self.strike_ticks(attack_speed)
+        self.timing.mana_lock = end / TPS
+        self.timing.cast_lock = (end + 1) / TPS
+        self.timing.source['cast_lock'] = self.timing.source['mana_lock'] = ''
+
+    def expected_beats_per_strike(self, attacks):
+        lo, hi = self.beat_range
+        dist = {0: 1.0}
+        for _ in range(attacks):
+            nxt = {}
+            for b, p in dist.items():
+                for roll in range(lo, hi + 1):
+                    nxt[b + roll] = nxt.get(b + roll, 0) + p / (hi - lo + 1)
+            dist = nxt
+        s = self.strikes
+        return sum((p * (b / s + math.fmod(b, s) / s) for b, p in dist.items()))
+
+    def update(self, opponents, items, time):
+        tick = round(time * TPS)
+        while tick >= self.next_resource:
+            self.next_resource += self.RESOURCE_PERIOD * TPS
+            self.tick = tick
+            self.addMana(self.resource, own=True)
+        super().update(opponents, items, time)
+
+    def addMana(self, amount, time=None, own=False):
+        if own:
+            super().addMana(amount, time)
+
+    def onLaunch(self, opponents, items):
+        if self.tick >= self.mana_locked_until:
+            self.beat_attacks += 1
+
+    def aoe_damage(self, level, AD, AP):
+        return self.row('AoEDamageAD', star=level) * AD
+
+    def strike_base_damage(self, level, AD, AP):
+        return self.row('BaseDamagePerStrike', star=level) * AD
+
+    def beat_damage(self, level, AD, AP, per=None):
+        return self.row('DamagePerBeat', star=level) * AD * (self.beats_per_strike if per is None else per)
+
+    def performAbility(self, opponents, items, time):
+        target, cast = (opponents[0], self.tick)
+        self.beats_per_strike = per = self.expected_beats_per_strike(self.beat_attacks)
+        self.beat_attacks = 0
+        strikes, _ = self.strike_ticks(self.aspd.stat)
+        self.set_locks(self.aspd.stat)
+
+        def spin():
+            hit = self.nearby(self, self.AOE_HEXES)
+            self.trace('area', at=self, hit=hit)
+            for scaling in (self.aoe_damage, self.strike_base_damage):
+                self.multiTargetSpell(hit, self.items, self.tick / TPS, len(hit), scaling, 'physical')
+
+        def strike():
+            self.simulateLaunch(self.items)
+            self.trace('area', at=target, hit=[target])
+            if per > 0:
+                self.multiTargetSpell([target], self.items, self.tick / TPS, 1, lambda lv, AD, AP: self.beat_damage(lv, AD, AP, per), 'physical')
+            self.multiTargetSpell([target], self.items, self.tick / TPS, 1, self.strike_base_damage, 'physical')
+        self.schedule_tick(cast + ticks_up(self.aoe_at), spin)
+        for hit_at, _ in strikes:
+            self.schedule_tick(cast + hit_at, strike)
+
+    def hit_cast(self, opponents, items):
+        window = self.row('PassiveDuration') - self.timing.launch
+        self.beat_attacks = int(window * self.aspd.stat) + 1 if window >= 0 else 0
+        self.curMana = self.fullMana.stat
+        self._cast(opponents, items, 0)
+champ_list = ['Neeko', 'Varus', 'Draven', 'Kaisa', 'Yunara', 'Ziggs', 'Senna', 'Ezreal', 'Lux', 'Gnar', 'Malzahar', 'Samira', 'Karthus', 'OlafHeroAugment', 'Ashe', 'Viego', 'Kayle', 'Lucian', 'RenataGlasc', 'Zoe', 'Bard', 'Syndra', 'Briar', 'Xayah', 'Katarina', 'Kayn', 'Qiyana', 'Seraphine', 'SeraphineRisingStar', 'SeraphineSuperstar', 'Yuumi', 'Yone', 'Tristana', 'Mel', 'Jinx', 'Ahri', 'Jhin', 'Vladimir', 'Alune', 'Yasuo', 'Vayne', 'Aphelios', 'Aurora', 'Jax', 'Vi', 'TwistedFate', 'MissFortune', 'Zeri', 'Sona', 'SonaKDA', 'SonaHeartsteel', 'SonaPentakill', 'SonaTrueDamage', 'SonaIonicSpark', 'Evelynn', 'Mordekaiser', 'Smeech']
+planned_champs = {'AnnieHeroAugment': 'DA_Annie19_HeroAugment_Override', 'AkaliKDA': 'DA_AkaliKDA19', 'AkaliTrueDamage': 'DA_Akali_TrueDamage19', 'Gwen': 'DA_Gwen19', 'Taliyah': 'DA_Taliyah19', 'Teemo': 'DA_Teemo19', 'Graves': 'DA_Graves19', 'BaronNashor': 'DA_BaronNashor19'}
 planned_labels = {'AnnieHeroAugment': 'Annie (Hero)', 'AkaliKDA': 'Akali (K/DA)', 'AkaliTrueDamage': 'Akali (True Damage)'}
 
 class TrainingDummy(Champion):
