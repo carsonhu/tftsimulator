@@ -1,4 +1,5 @@
 import math
+import struct
 import layout
 import set19buffs
 import stacking
@@ -110,6 +111,12 @@ class Draven(BuildChampion):
             step = self.chrono_projectile_ticks(self.BOUNCE, 'Blade', hexes)
             self.fly(self.tick, step, nxt, lambda: self._record_lands(nxt, hit + [nxt], k + 1), source=target, name='ricochet')
 
+def share_on_target(n, p, floor_rule):
+    p = struct.unpack('f', struct.pack('f', p))[0]
+    if floor_rule:
+        return math.floor(n * p) != math.floor((n - 1) * p)
+    return not math.fmod(n, 1 / p) > 0
+
 class Kaisa(BuildChampion):
     KEY = 'DA_Kaisa19'
     AREA = True
@@ -120,6 +127,7 @@ class Kaisa(BuildChampion):
         return self.every
     MISSILE = 'CD_Kaisa19_SpellMissile'
     BOUNCE = 'CD_Kaisa19_SpellMissileTrickshot'
+    SPLIT_FLOOR_FROM = 6086653
 
     def __init__(self, level, build=None):
         super().__init__(level, build)
@@ -137,12 +145,13 @@ class Kaisa(BuildChampion):
             return
         near = self.nearby(opponents[0], int(self.row('HexSearchRangeAroundCurrentTarget')))
         secondaries = near[:int(self.row('MaxSecondaryTargets'))] or opponents[:1]
-        on_target = 1 / self.row('PercentMissilesOnCurrentTarget')
+        p = self.row('PercentMissilesOnCurrentTarget')
+        floor_rule = self.build.changelist >= self.SPLIT_FLOOR_FROM
         for _ in range(self.num_missiles):
-            if self.missiles_fired % on_target > 0:
-                target = secondaries[self.missiles_fired // 2 % len(secondaries)]
-            else:
+            if share_on_target(self.missiles_fired, p, floor_rule):
                 target = opponents[0]
+            else:
+                target = secondaries[self.missiles_fired // 2 % len(secondaries)]
             self.missiles_fired += 1
             flight = self.chrono_projectile_ticks(self.MISSILE, 'SpellMis', self.target_hexes(target))
             self.fly(self.tick, flight, target, lambda target=target: self._missile_lands(target, [target], 0), name='missile')
@@ -1445,6 +1454,11 @@ class Yone(BuildChampion):
     CAST, PART2, MISSILE = ('CD_Yone19_CastAnim', 'CD_Yone19_CastAnim_Part2', 'CD_Yone19_SpellMissile')
     TIME_BETWEEN_SLASHES, SPEED_UP_WITH_AS, MAX_SPEED_UP = (0.085, 0.5, 2.0)
     SLASHES_PER_LAUNCH = 3
+    SLICE_FLOOR_FROM = 6086653
+
+    @staticmethod
+    def strike_on_target(k, p, floor_rule):
+        return share_on_target(k, p, floor_rule)
 
     def __init__(self, level, build=None):
         super().__init__(level, build)
@@ -1505,9 +1519,10 @@ class Yone(BuildChampion):
         n, _ = self.strikes()
         interval = self.slash_interval()
         bonus = []
+        p = self.row('PercentStrikesOnTarget')
 
         def slice_target(k):
-            if k % 2 == 0:
+            if self.strike_on_target(k, p, self.build.changelist >= self.SLICE_FLOOR_FROM):
                 return target
             if not bonus:
                 near = [d for d in layout.around(target, self.row('AOERangeAroundCurrentTarget'), self.opponents)]
@@ -3101,9 +3116,11 @@ class Mordekaiser(BuildChampion):
 class Smeech(BuildChampion):
     KEY = 'DA_Smeech19'
     AREA = True
+    TARGETS_DEFAULT = 4
     SPIN, STRIKE = ('CD_Smeech19_SpellJazzSpin', 'CD_Smeech19_Spell')
     STRIKE_TIME = ('CT_Smeech19_ASToTotalStrikeTime', 'ASToStrikeTime')
     AOE_HEXES = 2
+    SINGLE_AOE_FROM = 6086653
     RESOURCE_PERIOD = 1
 
     def __init__(self, level, build=None):
@@ -3188,7 +3205,8 @@ class Smeech(BuildChampion):
         def spin():
             hit = self.nearby(self, self.AOE_HEXES)
             self.trace('area', at=self, hit=hit)
-            for scaling in (self.aoe_damage, self.strike_base_damage):
+            single = self.build.changelist >= self.SINGLE_AOE_FROM
+            for scaling in (self.aoe_damage,) if single else (self.aoe_damage, self.strike_base_damage):
                 self.multiTargetSpell(hit, self.items, self.tick / TPS, len(hit), scaling, 'physical')
 
         def strike():
