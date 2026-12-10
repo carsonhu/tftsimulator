@@ -6,7 +6,7 @@ class Illbeats(BuildTrait):
     KEY = 'DA_Illbeats19'
     display_name = 'Illbeats'
     TABLE = 'CT_Illbeats19_PercentAtEachTick'
-    MIXES = ['All AD', 'All AP', 'Split AD/AP', 'No AD/AP']
+    MIXES = ['All AD', 'All AP', 'Split AD/AP', 'No AD/AP', 'Half AD/half HP', 'Half AP/half HP']
 
     @staticmethod
     def extraParameters():
@@ -16,14 +16,19 @@ class Illbeats(BuildTrait):
         total = int(champion.trait_value(self.KEY, 'Remix'))
         cap = int(champion.trait_value(self.KEY, 'MaxRemixPerChannel'))
         mix = self.MIXES[self.params]
+        half = min(cap, (total + 1) // 2)
+        other = min(cap, total - half)
         if mix == 'All AD':
-            return (min(cap, total), 0)
+            return (min(cap, total), 0, 0)
         if mix == 'All AP':
-            return (0, min(cap, total))
+            return (0, min(cap, total), 0)
         if mix == 'Split AD/AP':
-            ad = min(cap, (total + 1) // 2)
-            return (ad, min(cap, total - ad))
-        return (0, 0)
+            return (half, other, 0)
+        if mix == 'Half AD/half HP':
+            return (half, 0, other)
+        if mix == 'Half AP/half HP':
+            return (0, half, other)
+        return (0, 0, 0)
 
     def channel_value(self, champion, row, n):
         from build_champion import curve_at
@@ -37,9 +42,11 @@ class Illbeats(BuildTrait):
             return
         member = champion.has_trait(self.KEY)
         share = 1 if member else champion.trait_value(self.KEY, 'SelflessStatMult')
-        ad, ap = self.ticks(champion)
+        ad, ap, hp = self.ticks(champion)
         champion.bonus_ad.modify('+', self.channel_value(champion, 'PercentAD', ad) * share)
         champion.ap.modify('+', self.channel_value(champion, 'PercentAP', ap) * share)
+        if hp:
+            champion.hp.modify('MultiplyAdditive', 1 + self.channel_value(champion, 'PercentHealth', hp) * share)
 
     @classmethod
     def team_card(cls, build):
@@ -51,5 +58,5 @@ class Illbeats(BuildTrait):
         for i, row in enumerate(rows, start=1):
             if t.row('StatMult', col=i) != 1:
                 row['text'] += f', the mix x{t.row('StatMult', col=i):g}'
-        return {'text': f"Your team gains {pct(t.row('SelflessStatMult', col=1))} of the mix's AD and AP.", 'rows': rows}
+        return {'text': f"Your team gains {pct(t.row('SelflessStatMult', col=1))} of the mix's AD, AP and HP.", 'rows': rows}
 Illbeats.levels = [0] + Illbeats.breakpoints()
