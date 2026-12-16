@@ -96,10 +96,15 @@ async function boot() {
       // production a returning visitor inside the 10-minute max-age can pair
       // a fresh worker.js with a stale set19champs.py, which is worse than
       // stale: it is two halves of different builds.
+      // A module is either source (.py, local dev) or compiled bytecode
+      // (.pyc, the published site -- publish_site.py rewrites this list and
+      // ships sourceless .pyc). pyimport loads either; .pyc is fetched as
+      // bytes and written verbatim, .py as text.
       PY_FILES.map(async (path) => {
         const resp = await fetch(path, { cache: "no-cache" });
         if (!resp.ok) throw new Error("fetch " + path + ": HTTP " + resp.status);
-        return [path, await resp.text()];
+        const binary = path.endsWith(".pyc");
+        return [path, binary ? new Uint8Array(await resp.arrayBuffer()) : await resp.text()];
       })
     ),
     fetchNewestBuild(),

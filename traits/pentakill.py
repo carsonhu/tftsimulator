@@ -7,7 +7,9 @@ class Pentakill(BuildTrait):
     display_name = 'Pentakill'
 
     def applyStats(self, champion):
-        super().applyStats(champion)
+        if getattr(champion, 'trait_tiers', None) is None:
+            champion.trait_tiers = {}
+        champion.trait_tiers[self.KEY] = sum((1 for t in self.levels[1:] if self.level >= t))
         if champion.trait_tier(self.KEY) == 0 or not champion.has_trait(self.KEY):
             return
         v = champion.trait_value(self.KEY, 'ADAP')

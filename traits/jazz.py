@@ -7,6 +7,7 @@ class Jazz(BuildTrait):
     display_name = 'Jazz'
     TIER_TAGS = ('Health', 'DamageAmp')
     team_trait = True
+    CHAMPION_BONUS_TIER = 3
 
     @staticmethod
     def extraParameters():
@@ -17,7 +18,11 @@ class Jazz(BuildTrait):
         if champion.trait_tier(self.KEY) == 0:
             return
         n = int(self.params or 5)
-        champion.dmgMultiplier.modify('+', champion.trait_value(self.KEY, 'JazzDamageAmp') * n)
+        amp = champion.trait_value(self.KEY, 'JazzDamageAmp') * n
+        champion.dmgMultiplier.modify('+', amp)
+        rows = champion.build.trait(self.KEY).d.get('rows') or {}
+        if champion.trait_tier(self.KEY) >= self.CHAMPION_BONUS_TIER and 'JazzChampionBonus' in rows and champion.has_trait(self.KEY):
+            champion.dmgMultiplier.modify('+', champion.trait_value(self.KEY, 'JazzChampionBonus') * amp)
 
     @classmethod
     def team_card(cls, build):

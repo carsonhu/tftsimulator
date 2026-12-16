@@ -70,6 +70,8 @@ def _emblem_trait(item, cfg, typed, champ=None):
         own = (cfg.get('rowParams') or {}).get(type(item).__name__)
         if isinstance(own, (int, float)) and extra.get('Min', 0) <= own <= extra.get('Max', own):
             params = int(own)
+    if extra.get('Flags') and hasattr(cls, 'BIAS'):
+        params = int(params or 0) | 1 << cls.BIAS
     trait = cls(int(level), params)
     if extra.get('FromTier') and _build(cfg).trait(cls.KEY).tier_of(int(level)) < extra['FromTier']:
         trait.param_hidden = True
