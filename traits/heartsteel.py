@@ -7,6 +7,7 @@ class Heartsteel(BuildTrait):
     display_name = 'Heartsteel'
     MEMBERS = [('Kayn', 'DA_Kayn19', 'KaynAD', 'AttackDamage', '+'), ('Alune', 'DA_Alune19', 'AluneAP', 'AbilityPower', '+'), ('Aphelios', 'DA_Aphelios19', 'ApheliosAS', 'AttackSpeed', 'MultiplyAdditive'), ('Ezreal', 'DA_Ezreal19', 'EzrealCritChance', 'CritChance', '+')]
     BIAS = len(MEMBERS)
+    STAN_PLAIN = ('EzrealCritChance',)
 
     @staticmethod
     def extraParameters():
@@ -33,7 +34,9 @@ class Heartsteel(BuildTrait):
         bias = member and tier >= 2 and bool(self.params >> self.BIAS & 1)
         extra = sum((i.heartsteel_extra(champion, bias, len(fielded)) for i in getattr(champion, 'items', None) or [] if getattr(i, 'level', 0) and hasattr(i, 'heartsteel_extra')))
         for name, key, row, attr, op in fielded:
-            v = champion.trait_value(self.KEY, row) * (1 + stan + extra)
+            base = champion.trait_value(self.KEY, row)
+            stan_part = (1 if stan else 0) if row in self.STAN_PLAIN else stan
+            v = base * (1 + stan_part + extra)
             champion.attribute(attr).modify(op, 1 + v if op == 'MultiplyAdditive' else v)
         champion.heartsteel_bias = member and tier >= 2 and bool(self.params >> self.BIAS & 1)
         emblem = next((i for i in getattr(champion, 'items', ()) if getattr(i, 'KEY', None) == 'DA_Heartsteel19_Emblem'), None)
