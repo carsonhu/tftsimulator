@@ -2354,13 +2354,9 @@ class Aurora(BuildChampion):
 
 class Graves(BuildChampion):
     KEY = 'DA_Graves19'
-    AREA = True
     HIT_EMPOWERED = 'empowered_left'
-    ATTACK, CONE, DASH = ('CD_Graves19_Attack', 'CD_Graves19_ConeProjectile', 'CD_Graves19_Dash')
+    ATTACK, CONE = ('CD_Graves19_Attack', 'CD_Graves19_ConeProjectile')
     NORMAL, EMPOWERED = (1, 2)
-    RANGE_UNITS, RANGE_EXTRA, RANGE_MAX = (214.5, 200.0, 2300.0)
-    PROJECTILE_WIDTH = 250.0
-    DASH_SPEED = 1800.0
 
     def __init__(self, level, build=None):
         super().__init__(level, build)
@@ -2371,12 +2367,10 @@ class Graves(BuildChampion):
         t.animations = 1
         t.source['variants'] = ''
         self.on_attack_at = self.chrono_event(self.ATTACK, 'CustomEventOnAttack1')
-        self.instant_lock = t.cast_lock
         t.mana_lock = 10 ** 6
         t.source['mana_lock'] = ''
         t.source['cast_lock'] = ''
-        if self.row('NumMissiles') < 2:
-            raise BuildDataError(f'{self.KEY}: NumMissiles {self.row('NumMissiles')} in build {self.build.version}: the cone needs 2 or more bullets')
+        self.notes = 'Every bullet hits his target; his dash takes no time.'
         self.empowered_left = 0
         self._planned = self.NORMAL
         self._this_empowered = False
@@ -2384,80 +2378,24 @@ class Graves(BuildChampion):
     def bullet_damage(self, level, AD, AP):
         return self.row('ADDamage', star=level) * AD + self.row('APDamage', star=level) * AP
 
-    def _total_range(self):
-        return min(self.attack_range * self.RANGE_UNITS + self.RANGE_EXTRA, self.RANGE_MAX)
-
-    def _bullet_paths(self, origin, target_pt):
-        dx, dy = (target_pt[0] - origin[0], target_pt[1] - origin[1])
-        norm = math.hypot(dx, dy) or 1.0
-        ux, uy = (dx / norm, dy / norm)
-        px, py = (uy, -ux)
-        n, width, reach = (int(self.row('NumMissiles')), self.row('ConeWidth'), self._total_range())
-        paths = []
-        for i in range(n):
-            off = (i / (n - 1) - 0.5) * width
-            ex, ey = (ux * reach + px * off, uy * reach + py * off)
-            length = math.hypot(ex, ey)
-            paths.append(((ex / length, ey / length), length))
-        return paths
-
-    def _in_path(self, origin, path, dummies):
-        (ux, uy), length = path
-        out = []
-        for d in dummies:
-            x, y = layout.world(d.hex)
-            x, y = (x - origin[0], y - origin[1])
-            along, off = (x * ux + y * uy, abs(x * uy - y * ux))
-            if -1e-09 <= along <= length + 1e-09 and off <= self.PROJECTILE_WIDTH / 2 + 1e-09:
-                out.append((d, along))
-        return sorted(out, key=lambda h: h[1])
-
-    def _first_hit(self, origin, path, dummies):
-        hits = self._in_path(origin, path, dummies)
-        return hits[0] if hits else None
-
-    def _bullets_hitting(self, hex_, target, dummies):
-        origin = layout.world(hex_)
-        rects = [self._in_path(origin, p, dummies) for p in self._bullet_paths(origin, layout.world(target.hex))]
-        if not any((d is target for r in rects for d, _ in r)):
-            return 0
-        return sum((1 for r in rects if r))
-
-    def dash_hex(self, target, dummies):
-        reach = int(self.attack_range)
+    def step_in(self, target, dummies):
+        if layout.hex_distance(self.hex, target.hex) <= 1:
+            return
         taken = {d.hex for d in dummies}
-        tq, tr = target.hex
-        cands = [(tq + dq, tr + dr) for dq in range(-reach, reach + 1) for dr in range(-reach, reach + 1) if layout.hex_distance((tq + dq, tr + dr), target.hex) <= reach]
-        cands = [h for h in cands if h not in taken]
-        me = layout.world(self.hex)
-
-        def dist(h):
-            x, y = layout.world(h)
-            return math.hypot(x - me[0], y - me[1])
-        cands.sort(key=dist)
-        cands.sort(key=lambda h: -self._bullets_hitting(h, target, dummies))
-        return cands[0] if cands else self.hex
-
-    def dash_ticks(self, frm, to):
-        (x0, y0), (x1, y1) = (layout.world(frm), layout.world(to))
-        return ticks_up(math.hypot(x1 - x0, y1 - y0) / self.DASH_SPEED)
+        free = [h for h in layout.ring(target.hex, 1) if h not in taken]
+        if free:
+            me = layout.world(self.hex)
+            to = min(free, key=lambda h: math.hypot(layout.world(h)[0] - me[0], layout.world(h)[1] - me[1]))
+            self.trace('dash', ticks=0, hexes=layout.hex_distance(self.hex, to))
+            self.hex = to
 
     def _next_animation(self):
         self._planned = self.EMPOWERED if self.empowered_left > 0 else self.NORMAL
         return (self._planned, self.aspd.stat)
 
     def performAbility(self, opponents, items, time):
-        dummies = layout.in_play(opponents)
-        lock = self.instant_lock
         if opponents and self.hex is not None and (opponents[0].hex is not None):
-            to = self.dash_hex(opponents[0], dummies)
-            if to != self.hex:
-                moved = layout.hex_distance(self.hex, to)
-                arrive = self.dash_ticks(self.hex, to)
-                self.hex = to
-                lock = (arrive + 1) / TPS
-                self.trace('dash', ticks=arrive, hexes=moved)
-        self.timing.cast_lock = lock
+            self.step_in(opponents[0], layout.in_play(opponents))
         self.aspd.modify('MultiplyAdditive', 1 + self.row('AttackSpeed'), key='graves_empowered')
         self.empowered_left = int(self.row('NumAttacks'))
 
@@ -2476,13 +2414,11 @@ class Graves(BuildChampion):
     def fire_attack(self, opponents, items, moment, paid):
         if not self._this_empowered:
             return super().fire_attack(opponents, items, moment, paid)
-        dummies = layout.in_play(opponents)
-        origin = layout.world(self.hex)
-        hits = [self._first_hit(origin, p, dummies) for p in self._bullet_paths(origin, layout.world(opponents[0].hex))]
-        landed = [(self.chrono_projectile_ticks(self.CONE, 'SpellMis', h[1] / HEX_UNITS), i, h[0]) for i, h in enumerate(hits) if h]
-        first = min(landed)[1] if landed else None
-        for flight, i, d in landed:
-            self.fly(self.tick, flight, d, lambda d=d, f=i == first: self._bullet_lands(d, f), name='bullet')
+        target = opponents[0]
+        (x0, y0), (x1, y1) = (layout.world(self.hex), layout.world(target.hex))
+        flight = self.chrono_projectile_ticks(self.CONE, 'SpellMis', math.hypot(x1 - x0, y1 - y0) / HEX_UNITS)
+        for i in range(int(self.row('NumMissiles'))):
+            self.fly(self.tick, flight, target, lambda f=i == 0: self._bullet_lands(target, f), name='bullet')
 
     def _bullet_lands(self, target, first):
         items, now = (self.items, self.tick / TPS)
@@ -3224,8 +3160,8 @@ class Smeech(BuildChampion):
         self.beat_attacks = int(window * self.aspd.stat) + 1 if window >= 0 else 0
         self.curMana = self.fullMana.stat
         self._cast(opponents, items, 0)
-champ_list = ['Neeko', 'Varus', 'Draven', 'Kaisa', 'Yunara', 'Ziggs', 'Senna', 'Ezreal', 'Lux', 'Gnar', 'Malzahar', 'Samira', 'Karthus', 'OlafHeroAugment', 'Ashe', 'Viego', 'Kayle', 'Lucian', 'RenataGlasc', 'Zoe', 'Bard', 'Syndra', 'Briar', 'Xayah', 'Katarina', 'Kayn', 'Qiyana', 'Seraphine', 'SeraphineRisingStar', 'SeraphineSuperstar', 'Yuumi', 'Yone', 'Tristana', 'Mel', 'Jinx', 'Ahri', 'Jhin', 'Vladimir', 'Alune', 'Yasuo', 'Vayne', 'Aphelios', 'Aurora', 'Jax', 'Vi', 'TwistedFate', 'MissFortune', 'Zeri', 'Sona', 'SonaKDA', 'SonaHeartsteel', 'SonaPentakill', 'SonaTrueDamage', 'SonaIonicSpark', 'Evelynn', 'Mordekaiser', 'Smeech']
-planned_champs = {'AnnieHeroAugment': 'DA_Annie19_HeroAugment_Override', 'AkaliKDA': 'DA_AkaliKDA19', 'AkaliTrueDamage': 'DA_Akali_TrueDamage19', 'Gwen': 'DA_Gwen19', 'Taliyah': 'DA_Taliyah19', 'Teemo': 'DA_Teemo19', 'Graves': 'DA_Graves19', 'BaronNashor': 'DA_BaronNashor19'}
+champ_list = ['Neeko', 'Varus', 'Draven', 'Kaisa', 'Yunara', 'Ziggs', 'Senna', 'Ezreal', 'Lux', 'Gnar', 'Malzahar', 'Samira', 'Karthus', 'OlafHeroAugment', 'Ashe', 'Viego', 'Kayle', 'Lucian', 'RenataGlasc', 'Zoe', 'Bard', 'Syndra', 'Briar', 'Xayah', 'Katarina', 'Kayn', 'Qiyana', 'Seraphine', 'SeraphineRisingStar', 'SeraphineSuperstar', 'Yuumi', 'Yone', 'Tristana', 'Mel', 'Jinx', 'Ahri', 'Jhin', 'Vladimir', 'Alune', 'Yasuo', 'Vayne', 'Aphelios', 'Aurora', 'Jax', 'Vi', 'TwistedFate', 'MissFortune', 'Zeri', 'Sona', 'SonaKDA', 'SonaHeartsteel', 'SonaPentakill', 'SonaTrueDamage', 'SonaIonicSpark', 'Evelynn', 'Mordekaiser', 'Smeech', 'Graves']
+planned_champs = {'AnnieHeroAugment': 'DA_Annie19_HeroAugment_Override', 'AkaliKDA': 'DA_AkaliKDA19', 'AkaliTrueDamage': 'DA_Akali_TrueDamage19', 'Gwen': 'DA_Gwen19', 'Taliyah': 'DA_Taliyah19', 'Teemo': 'DA_Teemo19', 'BaronNashor': 'DA_BaronNashor19'}
 planned_labels = {'AnnieHeroAugment': 'Annie (Hero)', 'AkaliKDA': 'Akali (K/DA)', 'AkaliTrueDamage': 'Akali (True Damage)'}
 
 class TrainingDummy(Champion):
