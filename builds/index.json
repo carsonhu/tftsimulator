@@ -1,6 +1,13 @@
 {
  "builds": [
   {
+   "version": "rls-19.2.0.6179554.Set19.Shipping.live",
+   "install": "Live",
+   "pak_mtime": "2026-12-19T09:05:08",
+   "file": "rls-19.2.0.6179554.Set19.Shipping.live.json",
+   "patch": "19.2b"
+  },
+  {
    "version": "rls-19.2.0.6144448.Set19.Shipping.live",
    "install": "Live",
    "pak_mtime": "2026-12-16T10:13:01",

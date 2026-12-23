@@ -76,6 +76,7 @@ const BONUS_FIELDS = {
   critdmg: { label: "CritDmg", min: 0, max: 200 },
   manaregen: { label: "ManaRegen", min: 0, max: 10 },
   mpa: { label: "ManaPerAuto", min: 0, max: 15 },
+  hp: { label: "Bonus HP (flat, before % HP)", min: 0, max: 10000 },
 };
 
 const state = {
@@ -92,7 +93,7 @@ const state = {
     // an Emblem row's trait parameter (Jazz's active traits, Illbeats' mix, Ionic Spark's gift) by class, set in the
     // row (owner, 2026-11-20); a class not here runs at the bar's, else the default (sim_entry._emblem_trait)
     rowParams: {},
-    bonus: { ad: 0, ap: 0, as: 0, dmgamp: 0, crit: 0, critdmg: 0, manaregen: 0, mpa: 0 },
+    bonus: { ad: 0, ap: 0, as: 0, dmgamp: 0, crit: 0, critdmg: 0, manaregen: 0, mpa: 0, hp: 0 },
     stage: "4-1",
     items: ["NoItem", "NoItem", "NoItem"],
     buffs: [], // [cls, level, params]
@@ -893,6 +894,8 @@ function buffGroups() {
     if (!group) continue;
     if (b.kind === "Trait" && !state.ownTraits.has(b.cls) && !emblemTraits.has(b.cls)
       && !state.optionalTraits.has(b.cls)) continue;
+    // an augment the selected build doesn't hold (no card) would only fail (Zeke's Herald from 19.2b)
+    if (b.kind === "Augment" && b.keyed && state.cards.size && !state.cards.has(b.cls)) continue;
     const onLevel = b.levels.find((l) => l > 0) ?? b.levels[0];
     group.entries.push({
       value: b.cls,
@@ -2314,6 +2317,7 @@ const STAT_CELLS = [
   { id: "critdmg", label: "Crit dmg", bonus: "critdmg" },
   { id: "manaregen", label: "Mana regen", bonus: "manaregen" },
   { id: "mpa", label: "Mana/atk", bonus: "mpa" },
+  { id: "hp", label: "HP", bonus: "hp" },
   { id: "mana", label: "Mana" },
   { id: "cast", label: "Cast" },
   { id: "role", label: "Role" },
@@ -2413,6 +2417,9 @@ async function updateStatsPanel(gen) {
       ? `Crit damage ${P(critDmg)} = ${P(s.critDmg.base)} + ${P(s.critDmg.add)} + ${P(excessCrit)} excess crit × ${critRatio}`
       : `Crit damage ${P(critDmg)} = ${P(s.critDmg.base)} + ${P(s.critDmg.add)}`],
     mpa: [r2(s.manaPerAttack.stat), `Mana per attack ${r2(s.manaPerAttack.stat)} = ${s.manaPerAttack.base} + ${r2(s.manaPerAttack.add)}`],
+    hp: [Math.round(s.hp.stat), s.hp.addMultiplier === 1
+      ? `HP ${Math.round(s.hp.stat)} = ${r2(s.hp.base)} + ${r2(s.hp.add)}`
+      : `HP ${Math.round(s.hp.stat)} = (${r2(s.hp.base)} + ${r2(s.hp.add)}) × ${r4(s.hp.addMultiplier)}`],
     mana: [`${r2(s.curMana)} / ${r2(s.fullMana)}`, "Starting mana / mana to cast"],
     cast: [`${r3(s.castTime)} s`, "Cast time"],
     role: [s.role, "Role"],
@@ -3018,6 +3025,7 @@ const BONUS_SUMMARY = {
   critdmg: (v) => `+${v}% Crit dmg`,
   manaregen: (v) => `+${v} Mana regen`,
   mpa: (v) => `+${v} Mana/atk`,
+  hp: (v) => `+${v} HP`,
 };
 
 // Each bonus box's glyph in icons/stats (the client's rich-text icon tags, lower-cased) and whether it reads as a %.
@@ -3030,6 +3038,7 @@ const BONUS_GLYPHS = {
   critdmg: { glyph: "critdmg", pct: true, name: "Crit dmg" },
   manaregen: { glyph: "manaregen", pct: false, name: "Mana regen" },
   mpa: { glyph: "mana", pct: false, name: "Mana/atk" },
+  hp: { glyph: "health", pct: false, name: "HP" },
 };
 
 // The chart's and the viewer's headings: the setup every row shares, in pictures. The champion's portrait with its

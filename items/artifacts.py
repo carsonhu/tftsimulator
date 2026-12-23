@@ -128,7 +128,8 @@ class TitanicHydra(BuildItem):
     LISTENS = {ONHIT_PRE: frozenset()}
 
     def performAbility(self, phase, time, champion, input_=0):
-        amount = champion.hp.stat * self.row(champion, 'PercentHealthBonusDamage') + champion.atk.stat * champion.bonus_ad.stat * self.row(champion, 'PercentADBonusDamage')
+        amount = champion.hp.stat * self.row(champion, 'PercentHealthBonusDamage') + champion.bonus_ad.stat * self.row(champion, 'PercentADBonusDamage')
+        amount *= champion.dmgMultiplier.stat * champion.extraDmgMultiplier.stat
         for target in (input_.target, champion.neighbour(input_.target)):
             item_damage(champion, target, amount * input_.effectiveness, 'physical')
         return input_

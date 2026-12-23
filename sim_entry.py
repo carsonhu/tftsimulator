@@ -169,7 +169,7 @@ def get_catalog():
             extra = cls.extraParameters()
         except Exception:
             extra = 0
-        buffs.append({'cls': cls_name, 'name': disp, 'levels': list(cls.levels), 'barLevels': list(getattr(cls, 'BAR_LEVELS', ())) or None, 'extra': extra if extra else None, 'kind': 'Trait' if cls_name in set19buffs.class_buffs else 'Augment' if cls_name in set19buffs.augments else None, 'unique': cls_name in set19buffs.class_buffs and (build.data['traits'].get(getattr(cls, 'KEY', None)) or {}).get('kind') == 'Unique'})
+        buffs.append({'cls': cls_name, 'name': disp, 'levels': list(cls.levels), 'barLevels': list(getattr(cls, 'BAR_LEVELS', ())) or None, 'extra': extra if extra else None, 'kind': 'Trait' if cls_name in set19buffs.class_buffs else 'Augment' if cls_name in set19buffs.augments else None, 'keyed': bool(getattr(cls, 'KEY', None)), 'unique': cls_name in set19buffs.class_buffs and (build.data['traits'].get(getattr(cls, 'KEY', None)) or {}).get('kind') == 'Unique'})
     team_buffs = []
     for cls_name in set19buffs.class_buffs:
         cls = getattr(set19buffs, cls_name)
@@ -197,7 +197,7 @@ def _build_champion(cfg):
     champ = _champion_class(cfg)(int(cfg['level']), build=_build(cfg))
     champ.takedowns = int(cfg.get('takedowns', 0))
     bonus = cfg.get('bonus', {})
-    for attr, key, per in (('bonus_ad', 'ad', 100), ('ap', 'ap', 100), ('manaRegen', 'manaregen', 1), ('manaPerAttack', 'mpa', 1), ('dmgMultiplier', 'dmgamp', 100), ('crit', 'crit', 100), ('critDmg', 'critdmg', 100)):
+    for attr, key, per in (('bonus_ad', 'ad', 100), ('ap', 'ap', 100), ('manaRegen', 'manaregen', 1), ('manaPerAttack', 'mpa', 1), ('dmgMultiplier', 'dmgamp', 100), ('crit', 'crit', 100), ('critDmg', 'critdmg', 100), ('hp', 'hp', 1)):
         v = float(bonus.get(key, 0))
         if v:
             getattr(champ, attr).modify('+', v / per)
@@ -591,6 +591,8 @@ def _panel(attr, kind='flat'):
         view.update(base=100, add=attr.total('+') * 100, addMultiplier=1 + ma)
     elif kind == 'aspd':
         view.update(base=attr.base, add=ma * 100)
+    elif kind == 'health':
+        view.update(base=attr.base, add=attr.total('+'), addMultiplier=1 + ma)
     else:
         view.update(base=attr.base, add=attr.total('+'))
     return view
@@ -600,7 +602,7 @@ def get_champ_info(cfg):
     info = {'defaultTraits': {'classNames': list(fresh.default_traits), 'displayNames': buff_display_names(fresh.default_traits)}, 'optionalTraits': [name for name in set19buffs.class_buffs if name not in fresh.default_traits and getattr(set19buffs, name).possible_member(fresh.KEY)]}
     champ = _build_champion(cfg)
     Simulator().itemStats(champ.items, champ)
-    info['stats'] = {'atk': _panel(champ.atk), 'bonusAd': _panel(champ.bonus_ad, 'multiplier'), 'ap': _panel(champ.ap, 'multiplier'), 'dmgAmp': _panel(champ.dmgMultiplier), 'curMana': champ.curMana, 'fullMana': champ.fullMana.stat, 'manaRegen': _panel(champ.manaRegen), 'castTime': 0.0 if champ.timing.cast_keeps_rhythm else champ.cast_time() if hasattr(champ, 'cast_time') else champ.timing.cast_lock, 'aspd': _panel(champ.aspd, 'aspd'), 'crit': _panel(champ.crit), 'critDmg': _panel(champ.critDmg), 'excessCritRatio': champ.excess_crit_ratio, 'manaPerAttack': _panel(champ.manaPerAttack), 'role': champ.role.name if champ.role else None, 'build': champ.build.version if getattr(champ, 'build', None) else None, 'canSpellCrit': bool(champ.canSpellCrit), 'notes': champ.notes}
+    info['stats'] = {'hp': _panel(champ.hp, 'health'), 'atk': _panel(champ.atk), 'bonusAd': _panel(champ.bonus_ad, 'multiplier'), 'ap': _panel(champ.ap, 'multiplier'), 'dmgAmp': _panel(champ.dmgMultiplier), 'curMana': champ.curMana, 'fullMana': champ.fullMana.stat, 'manaRegen': _panel(champ.manaRegen), 'castTime': 0.0 if champ.timing.cast_keeps_rhythm else champ.cast_time() if hasattr(champ, 'cast_time') else champ.timing.cast_lock, 'aspd': _panel(champ.aspd, 'aspd'), 'crit': _panel(champ.crit), 'critDmg': _panel(champ.critDmg), 'excessCritRatio': champ.excess_crit_ratio, 'manaPerAttack': _panel(champ.manaPerAttack), 'role': champ.role.name if champ.role else None, 'build': champ.build.version if getattr(champ, 'build', None) else None, 'canSpellCrit': bool(champ.canSpellCrit), 'notes': champ.notes}
     return info
 
 def _stat_part(token):
